@@ -60,6 +60,7 @@ class ImpairmentFlowNetMixin:
         self._lag_start_gen = int(getattr(self, '_lag_start_gen', 0)) + 1
         self._dupe_start_gen = int(getattr(self, '_dupe_start_gen', 0)) + 1
         self._pctcut_start_gen = int(getattr(self, '_pctcut_start_gen', 0)) + 1
+        self._udp_trickle_gen = int(getattr(self, '_udp_trickle_gen', 0)) + 1
         try:
             self._dupe_arm_timer.stop()
         except Exception:
@@ -89,6 +90,7 @@ class ImpairmentFlowNetMixin:
         self.stopDupe(log=False)
         self._flush_pending_dupe_clear_sync()
         self.stopPercentCut(log=False)
+        self.stopUdpTrickle(log=False)
         self.stop_mitm_shaping(log=False)
         self._await_mitm_teardown_thread()
         self._stop_ics_lag_gate(join_timeout=0.5)
@@ -108,6 +110,9 @@ class ImpairmentFlowNetMixin:
         self.percent_cut_active = False
         self.percent_cut_device_mac = None
         self.percent_cut_device_ip = None
+        self.udp_trickle_active = False
+        self.udp_trickle_device_mac = None
+        self.udp_trickle_device_ip = None
         self.mitm_shaping_active = False
         self.mitm_shaping_mac = None
         self.mitm_shaping_device_ip = None
@@ -175,4 +180,5 @@ class ImpairmentFlowNetMixin:
         self._updateDupeButtonState()
         self._updateKillButtonState(fast=fast)
         self._updatePercentCutButtonState()
+        self._updateUdpTrickleButtonState()
         self._sync_inline_flow_controls_enabled()

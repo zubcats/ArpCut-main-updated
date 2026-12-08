@@ -65,6 +65,7 @@ from gui.impairment_lag import ImpairmentLagMixin
 from gui.impairment_dupe import ImpairmentDupeMixin
 from gui.impairment_kill import ImpairmentKillMixin
 from gui.impairment_pctcut import ImpairmentPctCutMixin
+from gui.impairment_trickle import ImpairmentTrickleMixin
 from gui.impairment_mitm import ImpairmentMitmMixin
 from gui.impairment_flow_net import ImpairmentFlowNetMixin
 from tools.frameless_chrome import (
@@ -762,6 +763,7 @@ class ZubCutApp(
     ImpairmentDupeMixin,
     ImpairmentKillMixin,
     ImpairmentPctCutMixin,
+    ImpairmentTrickleMixin,
     ImpairmentMitmMixin,
     ImpairmentFlowNetMixin,
     FramelessResizableMixin,
@@ -917,6 +919,10 @@ class ZubCutApp(
         self.percent_cut_active = False
         self.percent_cut_device_mac = None
         self.percent_cut_device_ip = None
+        self.udp_trickle_active = False
+        self.udp_trickle_device_mac = None
+        self.udp_trickle_device_ip = None
+        self._udp_trickle_gen = 0
         self.mitm_shaping_active = False
         self.mitm_shaping_mac = None
         self.mitm_shaping_device_ip = None
@@ -1213,12 +1219,103 @@ class ZubCutApp(
         self.groupDupeInlineLayout.addWidget(self.lblDupeCountdownMain)
         self.gridLayout.addWidget(self.groupDupeInline, 6, 5, 1, 4)
 
-        # Left companion matches Lag/Dupe chrome. The next feature lands here.
-        self.groupInlineReserve = QGroupBox(self.centralwidget)
+        # Left companion: one UDP port, trickled on the Wi-Fi forwarder.
+        self.groupInlineReserve = QGroupBox('UDP Trickle', self.centralwidget)
         self.groupInlineReserve.setObjectName('groupInlineReserve')
-        self.groupInlineReserve.setTitle('')
         self.groupInlineReserve.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.groupInlineReserveLayout = QVBoxLayout(self.groupInlineReserve)
+        self.groupInlineReserveLayout.setContentsMargins(8, 8, 8, 8)
+        self.groupInlineReserveLayout.setSpacing(4)
+
+        self.udpTricklePortRow = QHBoxLayout()
+        self.udpTricklePortRow.setSpacing(6)
+        self.lblUdpTricklePort = QLabel('UDP', self.groupInlineReserve)
+        self.lblUdpTricklePort.setObjectName('lblUdpTricklePort')
+        self.udpTricklePortRow.addWidget(self.lblUdpTricklePort)
+        self.spinUdpTricklePort = QSpinBox(self.groupInlineReserve)
+        self.spinUdpTricklePort.setObjectName('spinUdpTricklePort')
+        self.spinUdpTricklePort.setRange(0, 65535)
+        self.spinUdpTricklePort.setValue(0)
+        self.spinUdpTricklePort.setMinimumWidth(72)
+        self.spinUdpTricklePort.setToolTip('UDP port to lag. 0 lags nothing.')
+        self.udpTricklePortRow.addWidget(self.spinUdpTricklePort)
+        self.chkUdpTrickleIn = QCheckBox('In', self.groupInlineReserve)
+        self.chkUdpTrickleIn.setObjectName('chkUdpTrickleIn')
+        self.chkUdpTrickleIn.setChecked(True)
+        self.chkUdpTrickleIn.setToolTip('Hold packets coming back to the console on this UDP port.')
+        self.chkUdpTrickleOut = QCheckBox('Out', self.groupInlineReserve)
+        self.chkUdpTrickleOut.setObjectName('chkUdpTrickleOut')
+        self.chkUdpTrickleOut.setChecked(True)
+        self.chkUdpTrickleOut.setToolTip('Hold packets leaving the console on this UDP port.')
+        for _trickle_chk in (self.chkUdpTrickleIn, self.chkUdpTrickleOut):
+            _trickle_chk.setAttribute(Qt.WA_StyledBackground, True)
+        self.udpTricklePortRow.addWidget(self.chkUdpTrickleIn)
+        self.udpTricklePortRow.addWidget(self.chkUdpTrickleOut)
+        self.udpTricklePortRow.addStretch(1)
+        self.groupInlineReserveLayout.addLayout(self.udpTricklePortRow)
+
+        self.udpTrickleRateRow = QHBoxLayout()
+        self.udpTrickleRateRow.setSpacing(6)
+        self.lblUdpTricklePackets = QLabel('Packets', self.groupInlineReserve)
+        self.lblUdpTricklePackets.setObjectName('lblUdpTricklePackets')
+        self.udpTrickleRateRow.addWidget(self.lblUdpTricklePackets)
+        self.spinUdpTricklePackets = QSpinBox(self.groupInlineReserve)
+        self.spinUdpTricklePackets.setObjectName('spinUdpTricklePackets')
+        self.spinUdpTricklePackets.setRange(0, 9999)
+        self.spinUdpTricklePackets.setValue(1)
+        self.spinUdpTricklePackets.setMinimumWidth(64)
+        self.spinUdpTricklePackets.setToolTip(
+            'How many packets this queue lets through each interval.'
+        )
+        self.udpTrickleRateRow.addWidget(self.spinUdpTricklePackets)
+        self.lblUdpTrickleInterval = QLabel('Interval', self.groupInlineReserve)
+        self.lblUdpTrickleInterval.setObjectName('lblUdpTrickleInterval')
+        self.udpTrickleRateRow.addWidget(self.lblUdpTrickleInterval)
+        self.spinUdpTrickleInterval = QSpinBox(self.groupInlineReserve)
+        self.spinUdpTrickleInterval.setObjectName('spinUdpTrickleInterval')
+        self.spinUdpTrickleInterval.setRange(1, 60000)
+        self.spinUdpTrickleInterval.setValue(100)
+        self.spinUdpTrickleInterval.setSuffix(' ms')
+        self.spinUdpTrickleInterval.setMinimumWidth(88)
+        self.spinUdpTrickleInterval.setToolTip('How often this queue releases its packets.')
+        self.udpTrickleRateRow.addWidget(self.spinUdpTrickleInterval)
+        self.udpTrickleRateRow.addStretch(1)
+        self.lblUdpTrickleQueued = QLabel('Queued: 0', self.groupInlineReserve)
+        self.lblUdpTrickleQueued.setObjectName('lblUdpTrickleQueued')
+        self.lblUdpTrickleQueued.setToolTip('Packets held in this queue.')
+        self.udpTrickleRateRow.addWidget(self.lblUdpTrickleQueued)
+        self.groupInlineReserveLayout.addLayout(self.udpTrickleRateRow)
+
+        self.udpTrickleButtonRow = QHBoxLayout()
+        self.udpTrickleButtonRow.setContentsMargins(0, 2, 0, 0)
+        self.udpTrickleButtonRow.addStretch(8)
+        self.btnUdpTrickle = QPushButton('UDP Trickle: OFF', self.groupInlineReserve)
+        self.btnUdpTrickle.setObjectName('btnUdpTrickle')
+        self.btnUdpTrickle.setAttribute(Qt.WA_StyledBackground, True)
+        self.btnUdpTrickle.setAutoDefault(False)
+        self.btnUdpTrickle.setDefault(False)
+        self.btnUdpTrickle.setMinimumHeight(61)
+        self.btnUdpTrickle.setMaximumHeight(61)
+        self.btnUdpTrickle.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btnUdpTrickle.setToolTip(
+            'Lag one UDP port on Wi-Fi. Other ports keep moving. '
+            'Packets is how many to release each interval.'
+        )
+        self.udpTrickleButtonRow.addWidget(self.btnUdpTrickle, 84)
+        self.udpTrickleButtonRow.addStretch(8)
+        self.groupInlineReserveLayout.addLayout(self.udpTrickleButtonRow)
         self.gridLayout.addWidget(self.groupInlineReserve, 7, 1, 1, 4)
+        self._apply_saved_udp_trickle_controls()
+        self.btnUdpTrickle.pressed.connect(lambda: self.toggleUdpTrickle('mouse_pressed'))
+        self.spinUdpTricklePort.valueChanged.connect(self._on_udp_trickle_settings_changed)
+        self.spinUdpTricklePackets.valueChanged.connect(self._on_udp_trickle_settings_changed)
+        self.spinUdpTrickleInterval.valueChanged.connect(self._on_udp_trickle_settings_changed)
+        self.chkUdpTrickleIn.toggled.connect(self._on_udp_trickle_settings_changed)
+        self.chkUdpTrickleOut.toggled.connect(self._on_udp_trickle_settings_changed)
+        self._udp_trickle_timer = QTimer(self)
+        self._udp_trickle_timer.setInterval(100)
+        self._udp_trickle_timer.timeout.connect(self._refresh_udp_trickle_queued)
+        self._udp_trickle_timer.start()
 
         self.groupPercentCutInline = QGroupBox('Percent Cut Controls', self.centralwidget)
         self.groupPercentCutInline.setObjectName('groupPercentCutInline')
@@ -1278,7 +1375,7 @@ class ZubCutApp(
         self.groupPercentCutInlineLayout.addLayout(self.percentCutButtonRow)
         self.gridLayout.addWidget(self.groupPercentCutInline, 7, 5, 1, 4)
         self.btnPercentCut.pressed.connect(lambda: self.togglePercentCut('mouse_pressed'))
-        for _flow_btn in (self.btnKill, self.btnLagSwitch, self.btnDupe, self.btnPercentCut):
+        for _flow_btn in (self.btnKill, self.btnLagSwitch, self.btnDupe, self.btnPercentCut, self.btnUdpTrickle):
             _flow_btn.setContextMenuPolicy(Qt.CustomContextMenu)
             _flow_btn.customContextMenuRequested.connect(self._on_main_flow_toggle_context_menu)
 
@@ -1388,6 +1485,7 @@ class ZubCutApp(
         self._updateLagSwitchButtonState()
         self._updateDupeButtonState()
         self._updatePercentCutButtonState()
+        self._updateUdpTrickleButtonState()
         self._apply_inline_panel_styles()
         self._sync_inline_flow_controls_enabled()
 
@@ -1400,6 +1498,7 @@ class ZubCutApp(
             self.btnLagSwitch,
             self.btnDupe,
             self.btnPercentCut,
+            self.btnUdpTrickle,
         )
         self._chrome_hover_filter = _ChromePushButtonHoverFilter(self, _chrome_btns)
         for _b in _chrome_btns:
@@ -1925,10 +2024,14 @@ class ZubCutApp(
         # (otherwise the whole group disables and the countdown looks frozen or "off").
         self.groupLagInline.setEnabled(not_enabled or bool(self.lag_active and self.lag_device_mac))
         self.groupDupeInline.setEnabled(not_enabled or bool(self.dupe_active and self.dupe_device_mac))
+        self.groupInlineReserve.setEnabled(
+            not_enabled or bool(self.udp_trickle_active and self.udp_trickle_device_mac)
+        )
         
         self._updateKillButtonState()
         self._updateLagSwitchButtonState()
         self._updateDupeButtonState()
+        self._updateUdpTrickleButtonState()
         self._sync_inline_flow_controls_enabled()
         self._repaint_all_table_rows_for_hover()
         self._schedule_table_selection_repaint()
@@ -2702,6 +2805,7 @@ class ZubCutApp(
         self._updateLagSwitchButtonState()
         self._updateDupeButtonState()
         self._updatePercentCutButtonState()
+        self._updateUdpTrickleButtonState()
 
     def _shortcut_main_l(self):
         """Kill toggle when any app window is foreground, using configured shortcut."""
@@ -2789,8 +2893,32 @@ class ZubCutApp(
             f' padding-top: 8px; background-color: {panel_bg}; }}'
             'QGroupBox#groupPercentCutInline::title, QGroupBox#groupInlineReserve::title {'
             f' subcontrol-origin: margin; left: 8px; padding: 0 4px; color: {admin_bg}; font-weight: bold; }}'
-            f'QGroupBox#groupPercentCutInline QLabel {{ color: {admin_bg}; background-color: transparent; }}'
+            f'QGroupBox#groupPercentCutInline QLabel, QGroupBox#groupInlineReserve QLabel {{'
+            f' color: {admin_bg}; background-color: transparent; }}'
             f'QLabel#lblPercentCut {{ color: {admin_bg}; background-color: transparent; }}'
+            f'QLabel#lblUdpTrickleQueued {{ color: {sel_bg}; font-weight: bold; background-color: transparent; }}'
+            f'QGroupBox#groupInlineReserve QCheckBox {{ color: {admin_bg}; background-color: transparent; }}'
+            f'QGroupBox#groupInlineReserve QCheckBox:hover {{ color: {sel_bg}; background-color: transparent; }}'
+            f'QGroupBox#groupInlineReserve QCheckBox::indicator {{'
+            f' image: none; width: 13px; height: 13px; border-radius: 2px; border: 1px solid #5D706E;'
+            f' background-color: transparent; }}'
+            f'QGroupBox#groupInlineReserve QCheckBox::indicator:checked {{'
+            f' image: none; background-color: {sel_bg}; border: 1px solid #5D706E; }}'
+            f'QGroupBox#groupInlineReserve QCheckBox::indicator:hover {{'
+            f' image: none; border: 1px solid {sel_bg}; }}'
+            'QGroupBox#groupInlineReserve QSpinBox {'
+            f' min-height: 24px; border: 1px solid {admin_bg}; border-radius: 4px;'
+            f' padding: 2px 6px; background-color: {field_bg}; color: {admin_bg}; }}'
+            'QGroupBox#groupInlineReserve QSpinBox::up-button, QGroupBox#groupInlineReserve QSpinBox::down-button {'
+            f' background-color: {panel_bg}; border: 1px solid {admin_bg}; width: 16px; }}'
+            'QGroupBox#groupInlineReserve QSpinBox::up-button:hover, QGroupBox#groupInlineReserve QSpinBox::down-button:hover {'
+            f' background-color: {sel_bg}; border: 1px solid {sel_bg}; }}'
+            'QGroupBox#groupInlineReserve QSpinBox::up-arrow {'
+            ' image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5IiBoZWlnaHQ9IjYiPjxwYXRoIGZpbGw9IiM5YTlhOWEiIGQ9Ik0wIDYgTDQuNSAwIEw5IDYgWiIvPjwvc3ZnPg==);'
+            ' border: none; width: 9px; height: 6px; margin: 0 1px 1px 1px; }'
+            'QGroupBox#groupInlineReserve QSpinBox::down-arrow {'
+            ' image: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI5IiBoZWlnaHQ9IjYiPjxwYXRoIGZpbGw9IiM5YTlhOWEiIGQ9Ik0wIDAgTDQuNSA2IEw5IDAgWiIvPjwvc3ZnPg==);'
+            ' border: none; width: 9px; height: 6px; margin: 1px 1px 0 1px; }'
             f'QSpinBox#spinPercentCutMain {{'
             f' min-height: 24px; border: 1px solid {admin_bg}; border-radius: 4px;'
             f' padding: 2px 6px; background-color: {field_bg}; color: {admin_bg}; }}'

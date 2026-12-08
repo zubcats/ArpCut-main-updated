@@ -218,6 +218,11 @@ SETTINGS_KEYS = [
     'debug_kill_timing',
     # When True, uncaught errors are uploaded automatically (user can still send manually on failure).
     'crash_report_auto_send',
+    'udp_trickle_port',
+    'udp_trickle_packets',
+    'udp_trickle_interval',
+    'udp_trickle_in',
+    'udp_trickle_out',
 ]
 
 # key_* stored as QKeySequence PortableText (e.g. L, M, P or Ctrl+L)
@@ -295,4 +300,9 @@ SETTINGS_VALS = [
     False,
     False,
     False,
+    0,
+    1,
+    100,
+    True,
+    True,
 ]

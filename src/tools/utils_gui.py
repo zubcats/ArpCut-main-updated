@@ -271,6 +271,7 @@ def _main_chrome_action_buttons_qss() -> str:
         '#btnLagSwitch',
         '#btnDupe',
         '#btnPercentCut',
+        '#btnUdpTrickle',
     )
     sel = ', '.join(f'QPushButton{i}' for i in _ids)
     out = f"""

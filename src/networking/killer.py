@@ -203,6 +203,28 @@ _RESTORE_PASS_QUIET_S = 45.0
 _RESTORE_PASS_BUSY_SLIDE_S = 45.0
 
 
+def _normalize_udp_trickle_spec(port, inbound, outbound, packets, interval_ms) -> dict:
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        port = 0
+    try:
+        packets = int(packets)
+    except (TypeError, ValueError):
+        packets = 1
+    try:
+        interval_ms = int(interval_ms)
+    except (TypeError, ValueError):
+        interval_ms = 100
+    return {
+        'port': max(0, min(65535, port)),
+        'inbound': bool(inbound),
+        'outbound': bool(outbound),
+        'packets': max(0, min(9999, packets)),
+        'interval_ms': max(1, min(60000, interval_ms)),
+    }
+
+
 def _forwarder_is_pass_all(fw) -> bool:
     """True when the Npcap forwarder is live and forwarding both directions."""
     if fw is None or not getattr(fw, 'running', False):
@@ -469,6 +491,7 @@ class Killer:
         self.killed = {}
         self.storage = {}
         self.forwarders = {}
+        self._udp_trickle_by_mac = {}
         self.pf_blocks = set()
         # Leftover MACs from older keep-relay Kill OFF; discarded on kill/unkill.
         self._unkill_relays = set()
@@ -1406,6 +1429,7 @@ class Killer:
         if not (fw and getattr(fw, 'running', False)):
             self.forwarders.pop(mac, None)
             return False
+        self._reattach_udp_trickle(mac)
         if pass_percent <= 0 and mac not in self.killed and not arm_if_needed:
             # OFF won after we built a hard-drop sniffer. Keep it as pass-through
             # — stopping leaves leftover poison with no relay (red chain returns).
@@ -1420,6 +1444,84 @@ class Killer:
 
     def disable_percent_cut(self, mac):
         self._stop_forwarder(mac)
+
+    def apply_udp_trickle(
+        self,
+        victim,
+        *,
+        port,
+        inbound,
+        outbound,
+        packets,
+        interval_ms,
+    ) -> bool:
+        """Arm Wi-Fi MITM if needed, then hold one UDP port on the live forwarder."""
+        if not isinstance(victim, dict):
+            return False
+        mac = str(victim.get('mac') or '').strip()
+        if not mac:
+            return False
+        spec = _normalize_udp_trickle_spec(port, inbound, outbound, packets, interval_ms)
+        if not isinstance(getattr(self, '_udp_trickle_by_mac', None), dict):
+            self._udp_trickle_by_mac = {}
+        self._udp_trickle_by_mac[mac] = spec
+        fw = (self.forwarders or {}).get(mac)
+        if fw is not None and getattr(fw, 'running', False):
+            fw.configure_udp_trickle(**spec)
+            return True
+        if mac not in self.killed:
+            self.kill(victim, wait_after=0.0, traffic_cut=False)
+        if mac not in self.killed:
+            self._udp_trickle_by_mac.pop(mac, None)
+            return False
+        if not self.apply_percent_cut(victim, pass_percent=100):
+            self._udp_trickle_by_mac.pop(mac, None)
+            return False
+        fw = (self.forwarders or {}).get(mac)
+        if fw is None or not getattr(fw, 'running', False):
+            self._udp_trickle_by_mac.pop(mac, None)
+            return False
+        fw.configure_udp_trickle(**spec)
+        return True
+
+    def update_udp_trickle(self, mac, *, port, inbound, outbound, packets, interval_ms) -> bool:
+        """Change the live trickle without restarting the sniffer."""
+        mac = str(mac or '').strip()
+        if not mac:
+            return False
+        if not isinstance(getattr(self, '_udp_trickle_by_mac', None), dict):
+            self._udp_trickle_by_mac = {}
+        if mac not in self._udp_trickle_by_mac:
+            return False
+        spec = _normalize_udp_trickle_spec(port, inbound, outbound, packets, interval_ms)
+        self._udp_trickle_by_mac[mac] = spec
+        fw = (self.forwarders or {}).get(mac)
+        if fw is None or not getattr(fw, 'running', False):
+            return False
+        fw.configure_udp_trickle(**spec)
+        return True
+
+    def clear_udp_trickle(self, mac, *, flush: bool = True) -> None:
+        mac = str(mac or '').strip()
+        specs = getattr(self, '_udp_trickle_by_mac', None)
+        if isinstance(specs, dict) and mac:
+            specs.pop(mac, None)
+        fw = (getattr(self, 'forwarders', None) or {}).get(mac)
+        if fw is not None and hasattr(fw, 'clear_udp_trickle'):
+            fw.clear_udp_trickle(flush=flush)
+
+    def _reattach_udp_trickle(self, mac) -> None:
+        mac = str(mac or '').strip()
+        spec = (getattr(self, '_udp_trickle_by_mac', None) or {}).get(mac)
+        if not spec:
+            return
+        fw = (getattr(self, 'forwarders', None) or {}).get(mac)
+        if fw is None or not getattr(fw, 'running', False):
+            return
+        try:
+            fw.configure_udp_trickle(**spec)
+        except Exception:
+            pass
 
     def resume_percent_cut_live(self, mac) -> bool:
         """Set forwarder to 100% pass without stopping Npcap (instant OFF feel)."""
@@ -1600,6 +1702,7 @@ class Killer:
         if not getattr(fw, 'running', False):
             self.forwarders.pop(mac, None)
             return False
+        self._reattach_udp_trickle(mac)
         return True
 
     def _stop_restore_pass_forwarders(self, mac, extra_macs=None) -> None:
@@ -1782,6 +1885,7 @@ class Killer:
             iface_alts=tokens[1:],
         )
         self.forwarders[victim['mac']] = fw
+        self._reattach_udp_trickle(victim['mac'])
         disable_ip_forwarding(
             priority_iface=getattr(self.iface, 'name', None),
             priority_only=_lan_kill_priority_only(),
@@ -2332,6 +2436,7 @@ class Killer:
             drop_to_victim=False,
         )
         self.forwarders[victim['mac']] = fw
+        self._reattach_udp_trickle(victim['mac'])
         if debug:
             print(f"[killer] Forwarder started for {victim['ip']}")
     
