@@ -148,6 +148,22 @@ class TestInstantFlowUi(unittest.TestCase):
         ]
         self.assertIn('_arm_dupe_burst_wall_clock()', start)
 
+    def test_percent_cut_lives_in_matching_teal_panel(self) -> None:
+        src = self._main_py()
+        self.assertIn("QGroupBox('Percent Cut Controls'", src)
+        self.assertIn("setObjectName('groupPercentCutInline')", src)
+        self.assertIn("setObjectName('groupInlineReserve')", src)
+        self.assertIn('addWidget(self.groupInlineReserve, 7, 1, 1, 4)', src)
+        self.assertIn('addWidget(self.groupPercentCutInline, 7, 5, 1, 4)', src)
+        self.assertIn("QPushButton('Percent Cut: OFF', self.groupPercentCutInline)", src)
+        self.assertNotIn('addWidget(self.btnPercentCut, 7,', src)
+        self.assertIn('setMinimumHeight(61)', src)
+        self.assertIn('QGroupBox#groupPercentCutInline, QGroupBox#groupInlineReserve', src)
+        self.assertIn('border: 1px solid {sel_bg}', src)
+        # Lag and Dupe panels stay on the row above, unchanged.
+        self.assertIn('addWidget(self.groupLagInline, 6, 1, 1, 4)', src)
+        self.assertIn('addWidget(self.groupDupeInline, 6, 5, 1, 4)', src)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1213,22 +1213,39 @@ class ZubCutApp(
         self.groupDupeInlineLayout.addWidget(self.lblDupeCountdownMain)
         self.gridLayout.addWidget(self.groupDupeInline, 6, 5, 1, 4)
 
-        self.lblPercentCut = QLabel('Cut %', self.centralwidget)
+        # Left companion matches Lag/Dupe chrome. The next feature lands here.
+        self.groupInlineReserve = QGroupBox(self.centralwidget)
+        self.groupInlineReserve.setObjectName('groupInlineReserve')
+        self.groupInlineReserve.setTitle('')
+        self.groupInlineReserve.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.gridLayout.addWidget(self.groupInlineReserve, 7, 1, 1, 4)
+
+        self.groupPercentCutInline = QGroupBox('Percent Cut Controls', self.centralwidget)
+        self.groupPercentCutInline.setObjectName('groupPercentCutInline')
+        self.groupPercentCutInline.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.groupPercentCutInlineLayout = QVBoxLayout(self.groupPercentCutInline)
+        self.groupPercentCutInlineLayout.setContentsMargins(8, 8, 8, 8)
+        self.groupPercentCutInlineLayout.setSpacing(4)
+
+        self.percentCutRow = QHBoxLayout()
+        self.percentCutRow.setSpacing(8)
+        self.lblPercentCut = QLabel('Cut %', self.groupPercentCutInline)
         self.lblPercentCut.setObjectName('lblPercentCut')
         self.lblPercentCut.setAlignment(Qt.AlignVCenter | Qt.AlignRight)
-        self.gridLayout.addWidget(self.lblPercentCut, 7, 1, 1, 1)
-
-        self.sliderPercentCutMain = QSlider(Qt.Horizontal, self.centralwidget)
+        self.percentCutRow.addWidget(self.lblPercentCut)
+        self.sliderPercentCutMain = QSlider(Qt.Horizontal, self.groupPercentCutInline)
         self.sliderPercentCutMain.setObjectName('sliderPercentCutMain')
         self.sliderPercentCutMain.setRange(1, 100)
         self.sliderPercentCutMain.setSingleStep(1)
-        self.gridLayout.addWidget(self.sliderPercentCutMain, 7, 2, 1, 3)
-
-        self.spinPercentCutMain = QSpinBox(self.centralwidget)
+        self.sliderPercentCutMain.setMinimumWidth(120)
+        self.sliderPercentCutMain.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.percentCutRow.addWidget(self.sliderPercentCutMain, 1)
+        self.spinPercentCutMain = QSpinBox(self.groupPercentCutInline)
         self.spinPercentCutMain.setObjectName('spinPercentCutMain')
         self.spinPercentCutMain.setRange(1, 100)
         self.spinPercentCutMain.setSuffix('%')
-        self.gridLayout.addWidget(self.spinPercentCutMain, 7, 5, 1, 1)
+        self.percentCutRow.addWidget(self.spinPercentCutMain)
+        self.groupPercentCutInlineLayout.addLayout(self.percentCutRow)
 
         # Same minimum width for all inline timing / percent spinboxes (short "%" values shrink the Cut % box otherwise).
         _inline_spin_min_w = 140
@@ -1240,18 +1257,26 @@ class ZubCutApp(
         ):
             _sb.setMinimumWidth(_inline_spin_min_w)
 
-        self.btnPercentCut = QPushButton('Percent Cut: OFF', self.centralwidget)
+        self.btnPercentCut = QPushButton('Percent Cut: OFF', self.groupPercentCutInline)
         self.btnPercentCut.setObjectName('btnPercentCut')
         self.btnPercentCut.setAttribute(Qt.WA_StyledBackground, True)
         self.btnPercentCut.setAutoDefault(False)
         self.btnPercentCut.setDefault(False)
-        self.btnPercentCut.setMinimumHeight(72)
+        # 85% of the old 72px bar so the slider and value stay easy to use.
+        self.btnPercentCut.setMinimumHeight(61)
+        self.btnPercentCut.setMaximumHeight(61)
         self.btnPercentCut.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.btnPercentCut.setToolTip(
             'Percent Cut — drops that much of the victim traffic (1% cut ≈ 99% still passes). '
             'On PC hotspot uses WinDivert byte budgeting, not full pause. Shortcut: K.'
         )
-        self.gridLayout.addWidget(self.btnPercentCut, 7, 6, 1, 3)
+        self.percentCutButtonRow = QHBoxLayout()
+        self.percentCutButtonRow.setContentsMargins(0, 2, 0, 0)
+        self.percentCutButtonRow.addStretch(8)
+        self.percentCutButtonRow.addWidget(self.btnPercentCut, 84)
+        self.percentCutButtonRow.addStretch(8)
+        self.groupPercentCutInlineLayout.addLayout(self.percentCutButtonRow)
+        self.gridLayout.addWidget(self.groupPercentCutInline, 7, 5, 1, 4)
         self.btnPercentCut.pressed.connect(lambda: self.togglePercentCut('mouse_pressed'))
         for _flow_btn in (self.btnKill, self.btnLagSwitch, self.btnDupe, self.btnPercentCut):
             _flow_btn.setContextMenuPolicy(Qt.CustomContextMenu)
@@ -2759,6 +2784,12 @@ class ZubCutApp(
         self.groupLagInline.setStyleSheet(panel_style)
         self.groupDupeInline.setStyleSheet(panel_style)
         percent_style = (
+            'QGroupBox#groupPercentCutInline, QGroupBox#groupInlineReserve {'
+            f' border: 1px solid {sel_bg}; border-radius: 6px; margin-top: 8px;'
+            f' padding-top: 8px; background-color: {panel_bg}; }}'
+            'QGroupBox#groupPercentCutInline::title, QGroupBox#groupInlineReserve::title {'
+            f' subcontrol-origin: margin; left: 8px; padding: 0 4px; color: {admin_bg}; font-weight: bold; }}'
+            f'QGroupBox#groupPercentCutInline QLabel {{ color: {admin_bg}; background-color: transparent; }}'
             f'QLabel#lblPercentCut {{ color: {admin_bg}; background-color: transparent; }}'
             f'QSpinBox#spinPercentCutMain {{'
             f' min-height: 24px; border: 1px solid {admin_bg}; border-radius: 4px;'
@@ -2780,10 +2811,14 @@ class ZubCutApp(
             f' background-color: {sel_bg}; height: 4px; border-radius: 2px; }}'
             f'QSlider#sliderPercentCutMain::add-page:horizontal {{'
             f' background-color: {panel_bg}; height: 4px; border-radius: 2px; }}'
+            f'QSlider#sliderPercentCutMain::handle:horizontal {{'
+            f' background-color: {sel_bg}; border: 1px solid {admin_bg};'
+            ' width: 14px; margin: -5px 0; border-radius: 7px; }'
+            f'QSlider#sliderPercentCutMain::handle:horizontal:hover {{'
+            f' background-color: {admin_bg}; border: 1px solid {sel_bg}; }}'
         )
-        self.lblPercentCut.setStyleSheet(percent_style)
-        self.sliderPercentCutMain.setStyleSheet(percent_style)
-        self.spinPercentCutMain.setStyleSheet(percent_style)
+        self.groupPercentCutInline.setStyleSheet(percent_style)
+        self.groupInlineReserve.setStyleSheet(percent_style)
 
     def _update_scan_count_status(self):
         """Update device/kill counts in lblright + tray without rebuilding the scan table."""
