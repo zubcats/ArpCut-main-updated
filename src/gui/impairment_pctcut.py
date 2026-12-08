@@ -122,6 +122,40 @@ class ImpairmentPctCutMixin:
         return False
 
 
+    def _percent_cut_forwarder_dropping(self, mac: str | None, ip: str | None = None) -> bool:
+        """True when a running forwarder is still dropping, not the Wi‑Fi pass-through hold.
+
+        Kill/Lag/Dupe OFF on home LAN keeps a 100% pass relay so leftover ARP
+        does not black-hole the console. That relay is running, but it is not a cut.
+        """
+        from networking.killer import _forwarder_is_pass_all
+
+        mac = str(mac or '').strip()
+        ip = str(ip or '').strip()
+        forwarders = getattr(self.killer, 'forwarders', {}) or {}
+
+        def _dropping(fw) -> bool:
+            return (
+                fw is not None
+                and getattr(fw, 'running', False)
+                and not _forwarder_is_pass_all(fw)
+            )
+
+        if mac and _dropping(forwarders.get(mac)):
+            return True
+        if not ip:
+            return False
+        for victim in (getattr(self.killer, 'killed', None) or {}).values():
+            if not isinstance(victim, dict):
+                continue
+            if str(victim.get('ip') or '').strip() != ip:
+                continue
+            vm = str(victim.get('mac') or '').strip()
+            if vm and _dropping(forwarders.get(vm)):
+                return True
+        return False
+
+
     def _percent_cut_backend_active(self, mac: str | None, ip: str | None = None) -> bool:
         """True when Percent Cut UI is on and the forwarder still shapes this victim."""
         if not getattr(self, 'percent_cut_active', False):
@@ -179,25 +213,23 @@ class ImpairmentPctCutMixin:
                 return
             self.stopPercentCut(log=True)
             return
-        # UI already OFF but MITM/forwarder residue still cutting — force restore
-        # (second OFF click used to re-arm ON and leave the victim stuck).
-        if not self.percent_cut_active and (
-            self._percent_cut_forwarder_live(mac, ip)
-            or (
-                mac in getattr(self.killer, 'killed', {})
-                and not self._killed_profile_on(device)
-                and not self.lag_active
-                and not self.dupe_active
-                and not getattr(self, 'mitm_shaping_active', False)
-            )
-        ):
+        # Button is off, but a forwarder is still dropping this victim.
+        # The off helper returns immediately when the button is already off,
+        # so a pass-through relay (or a stale killed entry) used to swallow
+        # every later click. Only a real drop is residue; clear that, then
+        # the next click can arm.
+        if not self.percent_cut_active and self._percent_cut_forwarder_dropping(mac, ip):
             if self._ignore_duplicate_toggle_edge('pctcut', mac, 'stop'):
                 return
-            if not self.percent_cut_device_mac:
-                self.percent_cut_device_mac = mac
-            if not getattr(self, 'percent_cut_device_ip', None):
-                self.percent_cut_device_ip = ip
-            self.stopPercentCut(log=True)
+            try:
+                self._pctcut_instant_resume(mac, ip)
+            except Exception:
+                pass
+            self.log(
+                f'Cleared a leftover cut on {ip}. Click Percent Cut again to turn it on.',
+                UI_LOG_RESTORE_FG,
+            )
+            self._refresh_flow_toggle_ui()
             return
         # Block bounce-back ON right after OFF (pressed-signal / deferred re-entry).
         try:

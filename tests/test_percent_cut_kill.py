@@ -104,10 +104,17 @@ class TestPercentCutKill(unittest.TestCase):
         reinforce = method_src('_pctcut_off_reinforce_now')
         self.assertIn('reinforce_restore', reinforce)
         self.assertIn('_release_victim_arp_mitm_stack', reinforce)
-        # Second OFF click must clear residue instead of re-arming ON.
+        # A dropping forwarder while the button is off must restore, not re-arm.
+        # A pass-through relay or a stale killed entry must not swallow the click.
         toggle = methods_through('togglePercentCut', 'stopPercentCut')
-        self.assertIn('_percent_cut_forwarder_live', toggle)
-        self.assertIn('_killed_profile_on', toggle)
+        residue = toggle[
+            toggle.index('Button is off, but a forwarder is still dropping')
+            : toggle.index('Block bounce-back ON')
+        ]
+        self.assertIn('_percent_cut_forwarder_dropping', residue)
+        self.assertIn('_pctcut_instant_resume', residue)
+        self.assertNotIn('stopPercentCut', residue)
+        self.assertNotIn('killer.killed', residue)
         self.assertIn("_ignore_duplicate_toggle_edge('pctcut'", toggle)
         self.assertIn('_pctcut_undo_cancelled_arm', toggle)
         self.assertIn('_pctcut_start_cancelled', toggle)
