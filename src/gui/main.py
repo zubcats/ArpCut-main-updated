@@ -1792,6 +1792,10 @@ class ZubCutApp(
         ensure_home_lan_mitm_forwarding_off()
         pre = list_blocked_ips()
         summary = self._teardown_all_attacks(log=False)
+        try:
+            self.killer.heal_local_gateway_neighbor_async()
+        except Exception:
+            pass
         removed = int(summary.get('firewall_rules_removed') or 0)
         ips = summary.get('unblocked_ips') or []
         if removed or ips or pre:
@@ -2477,6 +2481,7 @@ class ZubCutApp(
         self.stopDupe(log=False)
         self._flush_pending_dupe_clear_sync()
         self.stopPercentCut(log=False)
+        self.stopUdpTrickle(log=False)
         self.stop_mitm_shaping(log=False)
         self._await_mitm_teardown_thread()
         if not self.connected(show_msg_box=True):

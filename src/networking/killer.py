@@ -881,6 +881,85 @@ class Killer:
             return ip, ''
         return ip, mac
 
+    def heal_local_gateway_neighbor(self) -> bool:
+        """Drop a gateway ARP entry that points at this PC, then relearn the router.
+
+        Wi-Fi sends our own poison back to us. Windows then treats the gateway
+        as this PC and stops asking who the router is, so IPv4 stays black-holed
+        after the spoof has already stopped. IPv6 is unaffected. ``arp -d`` plus
+        one ping is what brings the real router MAC back.
+        """
+        if not sys.platform.startswith('win'):
+            return False
+        ip = str((self.router or {}).get('ip') or '').strip()
+        if not ip or ip in ('0.0.0.0', '127.0.0.1'):
+            try:
+                guid = getattr(self.iface, 'guid', None) or getattr(self.iface, 'name', None)
+                ip = str(get_gateway_ip(guid) or '').strip()
+            except Exception:
+                ip = ''
+        if not ip or ip in ('0.0.0.0', '127.0.0.1'):
+            return False
+        iface_ip = str(getattr(self.iface, 'ip', None) or '').strip()
+        mine = good_mac(self._poison_hwsrc())
+        cached = good_mac(lookup_mac_from_arp_table(ip, iface_ip))
+        if not mine or not mac_address_is_usable(cached) or cached != mine:
+            return False
+        try:
+            run_command(['arp', '-d', ip], shell=False, timeout=3)
+        except Exception:
+            pass
+        try:
+            run_command(
+                ['ping', '-n', '1', '-w', '500', ip],
+                shell=False,
+                timeout=2,
+            )
+        except Exception:
+            pass
+        learned = good_mac(lookup_mac_from_arp_table(ip, iface_ip))
+        if (
+            mac_address_is_usable(learned)
+            and learned != mine
+            and isinstance(self.router, dict)
+        ):
+            self.router['mac'] = learned
+            self._remember_restore_router()
+            self._pin_local_gateway_neighbor_async()
+        return True
+
+    def heal_local_gateway_neighbor_async(self, *, delay_s: float = 0.0) -> None:
+        """Background heal so a click never waits on ping."""
+        if not sys.platform.startswith('win'):
+            return
+
+        def _work() -> None:
+            if delay_s > 0:
+                sleep(delay_s)
+            try:
+                self.heal_local_gateway_neighbor()
+            except Exception:
+                pass
+
+        try:
+            threading.Thread(
+                target=safe_daemon_target(_work),
+                name='zubcut-heal-gw',
+                daemon=True,
+            ).start()
+        except Exception:
+            pass
+
+    def _heal_local_gateway_if_due(self) -> None:
+        now = monotonic()
+        if now - float(getattr(self, '_gw_heal_at', 0.0) or 0.0) < 1.0:
+            return
+        self._gw_heal_at = now
+        try:
+            self.heal_local_gateway_neighbor()
+        except Exception:
+            pass
+
     def mitm_prereqs_ok(self, victim, *, ping_attempts: int = 1) -> tuple[bool, str]:
         """True when victim + router MACs are known enough to MITM on LAN."""
         if not isinstance(victim, dict):
@@ -1470,7 +1549,9 @@ class Killer:
             fw.configure_udp_trickle(**spec)
             return True
         if mac not in self.killed:
-            self.kill(victim, wait_after=0.0, traffic_cut=False)
+            # First poison is still immediate inside kill(). The worker must not
+            # keep spraying every 50ms or this PC's gateway ARP sticks on us.
+            self.kill(victim, wait_after=2.0, traffic_cut=False)
         if mac not in self.killed:
             self._udp_trickle_by_mac.pop(mac, None)
             return False
@@ -1916,12 +1997,20 @@ class Killer:
                 ):
                     return
                 self._send_packet(frame)
+            self._heal_local_gateway_if_due()
             if warmup_remaining > 0:
                 warmup_remaining -= 1
+                # The burst just taught Windows the gateway is us. Correct it
+                # before the slow loop, instead of waiting out the throttle.
+                if warmup_remaining == 0:
+                    self._gw_heal_at = 0.0
+                    self._heal_local_gateway_if_due()
                 sleep(warmup_gap)
                 continue
             # Sleep in short slices so OFF takes effect quickly (avoid UI/backend desync feel).
-            total_wait = max(0.05, float(wait_after))
+            # Steady poison stays at least 1s apart. A 50ms loop reflects our
+            # own ARP back onto this PC and black-holes its IPv4 for the whole run.
+            total_wait = max(1.0, float(wait_after))
             slept = 0.0
             step = 0.05
             while slept < total_wait:
@@ -1978,6 +2067,7 @@ class Killer:
         else:
             self._ensure_restore_pass(victim, seq, extra_macs=alias_keys)
             self._pin_local_gateway_neighbor_async()
+            self.heal_local_gateway_neighbor_async(delay_s=0.4)
         # Never send restore ARP or open Npcap on this thread — Wi‑Fi L2 send
         # and conf.L2socket block the UI. The worker's first burst is immediate.
         if not self.l2_socket_ready():

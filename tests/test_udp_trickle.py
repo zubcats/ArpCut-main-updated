@@ -223,6 +223,62 @@ class TestUdpTrickleUi(unittest.TestCase):
         self.assertNotIn('_ics_lag_gate', trickle)
         self.assertIn('not the hotspot', trickle)
         self.assertIn('apply_udp_trickle', trickle)
+        self.assertIn('self.killer.unkill(victim)', trickle)
+        self.assertIn('heal_local_gateway_neighbor_async', trickle)
+        stop = trickle[trickle.index('def stopUdpTrickle'):]
+        self.assertLess(stop.index('clear_udp_trickle'), stop.index('self.killer.unkill(victim)'))
+        start = main.index('def ScanThread_Starter')
+        store_at = main.index('self.killer.store()', start)
+        self.assertIn('stopUdpTrickle', main[start:store_at])
+
+
+class TestLocalGatewayHeal(unittest.TestCase):
+    def _killer(self):
+        from networking.killer import Killer
+
+        killer = Killer.__new__(Killer)
+        killer.iface = type('I', (), {})()
+        killer.iface.ip = '192.168.1.56'
+        killer.iface.mac = 'AA:BB:CC:DD:EE:FF'
+        killer.iface.name = 'Wi-Fi'
+        killer.router = {'ip': '192.168.1.1', 'mac': '74:24:9F:3A:A3:75'}
+        killer._restore_router = {}
+        return killer
+
+    def test_poisoned_gateway_arp_is_deleted_and_relearned(self) -> None:
+        from unittest import mock
+        from networking import killer as killer_mod
+
+        killer = self._killer()
+        seen = {'n': 0}
+
+        def lookup(ip, iface_ip):
+            del ip, iface_ip
+            seen['n'] += 1
+            if seen['n'] == 1:
+                return 'AA:BB:CC:DD:EE:FF'
+            return '74:24:9F:3A:A3:75'
+
+        with mock.patch.object(killer_mod, 'lookup_mac_from_arp_table', side_effect=lookup), \
+                mock.patch.object(killer_mod, 'run_command') as run, \
+                mock.patch.object(killer, '_pin_local_gateway_neighbor_async') as pin:
+            self.assertTrue(killer.heal_local_gateway_neighbor())
+        cmds = [tuple(call.args[0]) for call in run.call_args_list]
+        self.assertIn(('arp', '-d', '192.168.1.1'), cmds)
+        self.assertTrue(any(cmd[:2] == ('ping', '-n') for cmd in cmds))
+        self.assertEqual(killer.router['mac'], '74:24:9F:3A:A3:75')
+        pin.assert_called_once()
+
+    def test_real_gateway_arp_is_left_alone(self) -> None:
+        from unittest import mock
+        from networking import killer as killer_mod
+
+        killer = self._killer()
+        with mock.patch.object(
+            killer_mod, 'lookup_mac_from_arp_table', return_value='74:24:9F:3A:A3:75'
+        ), mock.patch.object(killer_mod, 'run_command') as run:
+            self.assertFalse(killer.heal_local_gateway_neighbor())
+        run.assert_not_called()
 
 
 if __name__ == '__main__':

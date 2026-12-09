@@ -222,6 +222,31 @@ class ImpairmentTrickleMixin:
 
         QTimer.singleShot(0, _arm)
 
+    def _udp_trickle_others_need_mitm(self, mac: str) -> bool:
+        """True when Lag, Dupe, Percent Cut, or Kill still owns this device."""
+        mac = str(mac or '').strip()
+        if not mac:
+            return False
+        if getattr(self, 'lag_active', False) and str(getattr(self, 'lag_device_mac', None) or '') == mac:
+            return True
+        if getattr(self, 'dupe_active', False) and str(getattr(self, 'dupe_device_mac', None) or '') == mac:
+            return True
+        if getattr(self, 'percent_cut_active', False) and str(
+            getattr(self, 'percent_cut_device_mac', None) or ''
+        ) == mac:
+            return True
+        if getattr(self, 'mitm_shaping_active', False) and str(
+            getattr(self, 'mitm_shaping_mac', None) or ''
+        ) == mac:
+            return True
+        try:
+            dev = self._victim_record_for_mac(mac) or {'mac': mac}
+            if self._killed_profile_on(dev):
+                return True
+        except Exception:
+            pass
+        return False
+
     def stopUdpTrickle(self, log: bool = True) -> None:
         mac = str(getattr(self, 'udp_trickle_device_mac', None) or '').strip()
         ip = str(getattr(self, 'udp_trickle_device_ip', None) or '').strip()
@@ -239,6 +264,24 @@ class ImpairmentTrickleMixin:
                 self.killer.clear_udp_trickle(mac, flush=True)
             except Exception:
                 pass
+            if not self._udp_trickle_others_need_mitm(mac):
+                victim = {'mac': mac, 'ip': ip}
+                try:
+                    rec = self._victim_record_for_mac(mac)
+                    if isinstance(rec, dict):
+                        victim = dict(rec)
+                        if ip and not str(victim.get('ip') or '').strip():
+                            victim['ip'] = ip
+                except Exception:
+                    pass
+                try:
+                    self.killer.unkill(victim)
+                except Exception:
+                    pass
+        try:
+            self.killer.heal_local_gateway_neighbor_async(delay_s=0.4)
+        except Exception:
+            pass
         self._refresh_udp_trickle_queued()
         if log and was:
             shown = f' {ip}' if ip else ''
