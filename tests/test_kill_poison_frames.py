@@ -262,53 +262,8 @@ class TestKillRestoreFrames(unittest.TestCase):
     def test_wifi_poison_broadcasts_are_victim_targeted(self) -> None:
         self._assert_victim_targeted_poison_broadcast(wifi=True)
 
-    def test_wired_lan_is_ethernet_only(self) -> None:
-        k = self._killer(wifi=True)
-        self.assertFalse(k._wired_lan_pc())
-        k = self._killer(wifi=False)
-        self.assertTrue(k._wired_lan_pc())
-        k.iface = _face('Local Area Connection* 10', 'g3', '192.168.137.1', 'aa:aa:aa:aa:aa:aa')
-        self.assertFalse(k._wired_lan_pc())
-        k.iface = _face('Connexion au réseau local* 2', 'g4', '192.168.137.1', 'aa:aa:aa:aa:aa:aa')
-        self.assertFalse(k._wired_lan_pc())
-
-    def test_ethernet_poison_does_not_broadcast_the_gateway(self) -> None:
-        """A cabled PC unicasts. Broadcasting the gateway floods the switch."""
-        from scapy.all import ARP, Ether
-
-        k = self._killer(wifi=False)
-        victim = {'ip': '192.168.1.248', 'mac': '00:e4:21:44:ed:0c'}
-        frames = k._poison_frames(victim)
-        bcast = [f for f in frames if str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff']
-        self.assertEqual(bcast, [])
-        to_victim = [
-            f
-            for f in frames
-            if str(f[Ether].dst).lower() == '00:e4:21:44:ed:0c'
-            and str(f[ARP].psrc) == '192.168.1.1'
-            and str(f[ARP].hwsrc).lower() == 'aa:aa:aa:aa:aa:aa'
-        ]
-        self.assertGreaterEqual(len(to_victim), 2)
-        with open(os.path.join(_SRC, 'networking', 'killer.py'), encoding='utf-8') as fh:
-            src = fh.read()
-        self.assertIn('if self._wired_lan_pc():', src)
-        self.assertIn('def _contest_router_arp', src)
-
-    def test_wired_contest_answers_router_and_ignores_our_own_poison(self) -> None:
-        from scapy.all import ARP
-
-        k = self._killer(wifi=False)
-        ours = 'aa:aa:aa:aa:aa:aa'
-        router = '74:24:9f:3a:a3:75'
-        victim = '00:e4:21:44:ed:0c'
-        ask = ARP(op=1, psrc='192.168.1.248', hwsrc=victim, pdst='192.168.1.1', hwdst='00:00:00:00:00:00')
-        answer = ARP(op=2, psrc='192.168.1.1', hwsrc=router, pdst='192.168.1.248', hwdst=victim)
-        echo = ARP(op=2, psrc='192.168.1.1', hwsrc=ours, pdst='192.168.1.248', hwdst=victim)
-        other = ARP(op=1, psrc='192.168.1.50', hwsrc='11:22:33:44:55:66', pdst='192.168.1.1', hwdst='00:00:00:00:00:00')
-        self.assertTrue(k._victim_needs_repoison(ask, '192.168.1.248', ours))
-        self.assertTrue(k._victim_needs_repoison(answer, '192.168.1.248', ours))
-        self.assertFalse(k._victim_needs_repoison(echo, '192.168.1.248', ours))
-        self.assertFalse(k._victim_needs_repoison(other, '192.168.1.248', ours))
+    def test_ethernet_poison_broadcasts_are_victim_targeted(self) -> None:
+        self._assert_victim_targeted_poison_broadcast(wifi=False)
 
     def test_lan_unkill_flips_to_pass_through(self) -> None:
         k = self._killer(wifi=True)

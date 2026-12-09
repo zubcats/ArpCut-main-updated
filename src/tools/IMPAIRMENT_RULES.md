@@ -13,16 +13,12 @@ changing `main.py`, `ics_windivert_shaper.py`, or `clumsy_inline.py`.
   only showed a cut while those copies existed. The operator PC staying
   online is not a reason to remove them.
 - **Right:** Unicast request+reply to victim MAC and router MAC, plus
-  victim-targeted broadcast copies when the PC is on Wi-Fi. Wi-Fi isolation
-  drops STA unicast, so a router-wired console only hears those copies.
-  Do not gate the copies on a guess that the PC is offline. Do not broadcast
-  ``psrc=victim_ip`` with ``hwsrc`` = this PC (that GARP re-poisons the router).
-- **Right on a cabled PC (Ethernet into the same switch, Orange Livebox):**
-  do not send the gateway broadcast. The switch floods it and the box keeps
-  “gateway is this PC” for minutes, which takes the whole house down. Unicast
-  to the console, repeat it about every 250ms, and on each router correction
-  or console who-has send that unicast again (``_contest_router_arp``).
-  Wi-Fi keeps the broadcasts. Virtual hotspot adapters are not this path.
+  victim-targeted broadcast copies on every NIC. Wi‑Fi isolation drops
+  STA unicast. A wired gateway that answers its own IP (Orange Livebox)
+  puts the real MAC back over unicast, so the PS5 never stays on this PC
+  and Kill stays a kick with no red chain. Do not gate those copies on
+  Wi‑Fi. Do not broadcast ``psrc=victim_ip`` with ``hwsrc`` = this PC
+  (that GARP re-poisons the router).
 - **Mesh Wi‑Fi PC + ethernet PS5 (Starlink router v3 / mesh node v2):**
   PC is on the mesh Wi‑Fi hop; PS5 is ethernet on the Starlink. Poison
   works because it is a broadcast whose Ethernet source and ``hwsrc`` are
