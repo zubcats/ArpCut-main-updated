@@ -149,6 +149,10 @@ class ImpairmentTrickleMixin:
 
     def toggleUdpTrickle(self, source='unknown') -> None:
         del source
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            return
         if not self.connected():
             return
         device = self._get_selected_device()
@@ -258,6 +262,11 @@ class ImpairmentTrickleMixin:
         return False
 
     def stopUdpTrickle(self, log: bool = True) -> None:
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            self.udp_trickle_active = False
+            return
         mac = str(getattr(self, 'udp_trickle_device_mac', None) or '').strip()
         ip = str(getattr(self, 'udp_trickle_device_ip', None) or '').strip()
         was = bool(getattr(self, 'udp_trickle_active', False)) or bool(mac)

@@ -68,6 +68,7 @@ from gui.impairment_pctcut import ImpairmentPctCutMixin
 from gui.impairment_trickle import ImpairmentTrickleMixin
 from gui.impairment_mitm import ImpairmentMitmMixin
 from gui.impairment_flow_net import ImpairmentFlowNetMixin
+from gui.thea_controls import TheaControlsMixin
 from tools.frameless_chrome import (
     FramelessResizableMixin,
     setup_frameless_main_window,
@@ -755,6 +756,7 @@ class DupeDialog(FramelessResizableMixin, QDialog):
 
 
 class ZubCutApp(
+    TheaControlsMixin,
     ImpairmentPlanMixin,
     ImpairmentPrepMixin,
     ImpairmentIcsGateMixin,
@@ -1823,6 +1825,7 @@ class ZubCutApp(
         Connect TaskBar icon to progressbar
         """
         super().showEvent(event)
+        self._apply_thea_surface()
         QTimer.singleShot(0, self._sync_lower_flow_chrome)
         if sys.platform == 'win32':
             # Qt may (re)apply small window icons after first show; push Win32 icons several times.

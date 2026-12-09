@@ -319,6 +319,11 @@ class ImpairmentKillMixin:
 
 
     def toggleKill(self, source='unknown'):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            self._thea_toggle_kill()
+            return
         if not self.connected():
             return
         active_explicit = [pk for pk, on in self.killed_devices.items() if bool(on)]

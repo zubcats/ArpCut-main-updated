@@ -2,6 +2,7 @@
 #
 # Push to `main` (stable production) → rolling tag `stable-latest`, artifact ZubCut-Setup.exe.
 # Push to `experimental` → tester build: tag `experimental-latest`, ZubCut-Setup-experimental.exe.
+# Push to `thea` → Thea's Livebox build: tag `thea-latest`, ZubCut-Setup-thea.exe.
 # Manual `workflow_dispatch` is still available when you want a build without a push.
 #
 # Control Panel-only and ZubLock-only commits (paths-ignore below) do not start this workflow.
@@ -15,6 +16,7 @@ on:
     branches:
       - main
       - experimental
+      - thea
     paths-ignore:
       - 'build_control_panel.py'
       - 'src/zubcut_control_panel.py'
@@ -44,6 +46,7 @@ on:
           - stable
           - main
           - experimental
+          - thea
 
 permissions:
   contents: write
@@ -161,16 +164,27 @@ jobs:
           REQUESTED_CHANNEL: ${{ github.event.inputs.release_channel || '' }}
         run: |
           $requested = "$env:REQUESTED_CHANNEL".ToLower().Trim()
-          if ($requested -eq "main" -or $requested -eq "stable" -or $requested -eq "experimental") {
-            if ($requested -eq "experimental") { $channel = "experimental" } else { $channel = "main" }
-          } elseif ("${{ github.ref_name }}" -eq "main" -or "${{ github.ref_type }}" -eq "tag") {
+          $refName = "${{ github.ref_name }}".ToLower()
+          if ($requested -eq "main" -or $requested -eq "stable") {
+            $channel = "main"
+          } elseif ($requested -eq "experimental") {
+            $channel = "experimental"
+          } elseif ($requested -eq "thea" -or $refName -eq "thea") {
+            $channel = "thea"
+          } elseif ($refName -eq "main" -or "${{ github.ref_type }}" -eq "tag") {
             $channel = "main"
           } else {
             $channel = "experimental"
           }
           $latest = Get-ChildItem -Path "output" -Filter "ZubCut-Setup-*.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $latest) { throw "Installer not found in output/" }
-          $aliasName = if ($channel -eq "main") { "ZubCut-Setup.exe" } else { "ZubCut-Setup-experimental.exe" }
+          if ($channel -eq "main") {
+            $aliasName = "ZubCut-Setup.exe"
+          } elseif ($channel -eq "thea") {
+            $aliasName = "ZubCut-Setup-thea.exe"
+          } else {
+            $aliasName = "ZubCut-Setup-experimental.exe"
+          }
           Copy-Item $latest.FullName ("output/" + $aliasName) -Force
           python tools/write_build_info_manifest.py --channel $channel
 
@@ -184,7 +198,7 @@ jobs:
             output/build-info.json
 
       - name: Upload installer EXE (Experimental)
-        if: ${{ github.event.inputs.release_channel == 'experimental' || (github.event.inputs.release_channel != 'main' && github.event.inputs.release_channel != 'stable' && github.ref_name != 'main' && github.ref_type != 'tag') }}
+        if: ${{ github.event.inputs.release_channel == 'experimental' || (github.event.inputs.release_channel != 'main' && github.event.inputs.release_channel != 'stable' && github.event.inputs.release_channel != 'thea' && github.ref_name != 'main' && github.ref_name != 'thea' && github.ref_type != 'tag') }}
         uses: actions/upload-artifact@v6
         with:
           name: ZubCut-Windows-Installer-Experimental
@@ -192,12 +206,21 @@ jobs:
             output/ZubCut-Setup-experimental.exe
             output/build-info.json
 
+      - name: Upload installer EXE (Thea)
+        if: ${{ github.event.inputs.release_channel == 'thea' || github.ref_name == 'thea' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: ZubCut-Windows-Installer-Thea
+          path: |
+            output/ZubCut-Setup-thea.exe
+            output/build-info.json
+
   # Separate from PyInstaller so a GitHub Releases API blip can be retried
   # without rebuilding the installer. gh CLI retries live in
   # tools/ci_publish_github_release.py.
   publish-stable:
     needs: build-windows
-    if: ${{ github.event.inputs.release_channel == 'main' || github.event.inputs.release_channel == 'stable' || (github.event.inputs.release_channel != 'experimental' && github.ref_name == 'main') }}
+    if: ${{ github.event.inputs.release_channel == 'main' || github.event.inputs.release_channel == 'stable' || (github.event.inputs.release_channel != 'experimental' && github.event.inputs.release_channel != 'thea' && github.ref_name == 'main') }}
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -225,7 +248,7 @@ jobs:
 
   publish-experimental:
     needs: build-windows
-    if: ${{ github.event.inputs.release_channel == 'experimental' || (github.event.inputs.release_channel != 'main' && github.event.inputs.release_channel != 'stable' && github.ref_name == 'experimental') }}
+    if: ${{ github.event.inputs.release_channel == 'experimental' || (github.event.inputs.release_channel != 'main' && github.event.inputs.release_channel != 'stable' && github.event.inputs.release_channel != 'thea' && github.ref_name == 'experimental') }}
     runs-on: windows-latest
     timeout-minutes: 15
     permissions:
@@ -250,4 +273,33 @@ jobs:
           --target ${{ github.sha }}
           --prerelease
           --file output/ZubCut-Setup-experimental.exe
+          --notes-file output/build-info.json
+
+  publish-thea:
+    needs: build-windows
+    if: ${{ github.event.inputs.release_channel == 'thea' || github.ref_name == 'thea' }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download installer artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: ZubCut-Windows-Installer-Thea
+          path: output
+
+      - name: Publish rolling Thea release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          python tools/ci_publish_github_release.py
+          --tag thea-latest
+          --title "ZubCut (Thea)"
+          --target ${{ github.sha }}
+          --prerelease
+          --file output/ZubCut-Setup-thea.exe
           --notes-file output/build-info.json

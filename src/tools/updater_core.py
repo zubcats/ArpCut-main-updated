@@ -31,6 +31,7 @@ from constants import (
     UPDATE_CHANNEL,
     UPDATE_DOWNLOAD_URL_EXPERIMENTAL,
     UPDATE_DOWNLOAD_URL_MAIN,
+    UPDATE_DOWNLOAD_URL_THEA,
 )
 
 # CI stamps APP_BUILD_TIME_ISO before PyInstaller; the uploaded asset is usually
@@ -115,7 +116,7 @@ def _normalized_update_channel():
     c = str(UPDATE_CHANNEL or 'experimental').strip().lower()
     if c in ('stable', 'paid'):
         c = 'main'
-    if c not in ('main', 'experimental'):
+    if c not in ('main', 'experimental', 'thea'):
         c = 'experimental'
     return c
 
@@ -125,10 +126,17 @@ def is_experimental_build():
     return _normalized_update_channel() == 'experimental'
 
 
+def is_thea_build():
+    """True when this binary is Thea's Livebox channel."""
+    return _normalized_update_channel() == 'thea'
+
+
 def selected_update_url():
     channel = _normalized_update_channel()
     if channel == 'main':
         return (UPDATE_DOWNLOAD_URL_MAIN or '').strip()
+    if channel == 'thea':
+        return (UPDATE_DOWNLOAD_URL_THEA or '').strip()
     return (UPDATE_DOWNLOAD_URL_EXPERIMENTAL or '').strip()
 
 
@@ -174,15 +182,19 @@ def _github_repo() -> str:
 
 
 def _release_tag_for_channel(channel: str) -> str:
-    return 'experimental-latest' if channel == 'experimental' else 'stable-latest'
+    if channel == 'experimental':
+        return 'experimental-latest'
+    if channel == 'thea':
+        return 'thea-latest'
+    return 'stable-latest'
 
 
 def _installer_asset_name(channel: str) -> str:
-    return (
-        'ZubCut-Setup-experimental.exe'
-        if channel == 'experimental'
-        else 'ZubCut-Setup.exe'
-    )
+    if channel == 'experimental':
+        return 'ZubCut-Setup-experimental.exe'
+    if channel == 'thea':
+        return 'ZubCut-Setup-thea.exe'
+    return 'ZubCut-Setup.exe'
 
 
 def _api_release_json(channel: str) -> dict:

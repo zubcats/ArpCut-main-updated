@@ -104,6 +104,11 @@ class ImpairmentDupeMixin:
                 return
             if _focus_widget_absorbs_letter_key(QApplication.focusWidget()):
                 return
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build() and getattr(self, '_thea_dupe_on', False):
+            self._thea_stop_dupe(unblock=True)
+            return
         if self.dupe_active and self.dupe_device_mac:
             dupe_edge = 'stop'
             if self._ignore_duplicate_toggle_edge('dupe', self.dupe_device_mac, dupe_edge):
@@ -630,6 +635,11 @@ class ImpairmentDupeMixin:
 
 
     def startDupe(self, device, duration_ms, direction):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            self._thea_start_dupe(device, duration_ms)
+            return
         device = self._resolve_flow_start_device(dict(device))
         if not _is_valid_ip(device.get('ip') or ''):
             self.log('Target has no IP yet — cannot start dupe.', 'red')
@@ -794,6 +804,11 @@ class ImpairmentDupeMixin:
 
 
     def stopDupe(self, refresh_dialog=True, log=True, log_message='Dupe stopped'):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            self._thea_stop_dupe(unblock=True)
+            return
         arm_snap = None
         if isinstance(getattr(self, '_dupe_arm_device', None), dict):
             arm_snap = dict(self._dupe_arm_device)

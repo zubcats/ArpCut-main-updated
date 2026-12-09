@@ -187,6 +187,10 @@ class ImpairmentPctCutMixin:
             pass
 
     def togglePercentCut(self, source='unknown'):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            return
         if not self.connected():
             return
         device = self._get_selected_device()

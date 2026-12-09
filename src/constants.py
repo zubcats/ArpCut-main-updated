@@ -9,6 +9,7 @@ APP_USER_DATA_DIR = 'ZubCut'
 # Update channel / feed settings (in-app updater + Settings button labels).
 # Branch convention:  git `main`  -> stable / production builds (UPDATE_CHANNEL `main` in code)
 #                     experimental -> tester builds (UPDATE_CHANNEL `experimental`)
+#                     thea         -> Thea's Livebox build (UPDATE_CHANNEL `thea`)
 # CI overwrites UPDATE_CHANNEL and APP_BUILD_TIME_ISO per branch; match your branch when developing.
 UPDATE_CHANNEL = 'experimental'
 
@@ -20,6 +21,7 @@ GITHUB_RELEASES_BASE = f'https://github.com/{GITHUB_REPO_SLUG}/releases'
 # Single-line: CI copies .github/ci-blessed/constants.py then tools/ci_apply_build_constants.py patches these.
 UPDATE_DOWNLOAD_URL_MAIN = f'{GITHUB_RELEASES_BASE}/download/stable-latest/ZubCut-Setup.exe'
 UPDATE_DOWNLOAD_URL_EXPERIMENTAL = f'{GITHUB_RELEASES_BASE}/download/experimental-latest/ZubCut-Setup-experimental.exe'
+UPDATE_DOWNLOAD_URL_THEA = f'{GITHUB_RELEASES_BASE}/download/thea-latest/ZubCut-Setup-thea.exe'
 # UTC ISO timestamp when this binary was built (CI overwrites). Used to detect newer installers online.
 APP_BUILD_TIME_ISO = ''
 # Git commit baked into this binary (CI sets GITHUB_SHA). Used to detect stale CDN installers.
@@ -223,6 +225,8 @@ SETTINGS_KEYS = [
     'udp_trickle_interval',
     'udp_trickle_in',
     'udp_trickle_out',
+    # Thea builds: Livebox admin password. Username sent to the box is always admin.
+    'livebox_admin_password',
 ]
 
 # key_* stored as QKeySequence PortableText (e.g. L, M, P or Ctrl+L)
@@ -306,4 +310,5 @@ SETTINGS_VALS = [
     1000,
     True,
     True,
+    '',
 ]

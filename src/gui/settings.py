@@ -174,7 +174,7 @@ def _normalized_update_channel_setting() -> str:
     c = str(UPDATE_CHANNEL or 'experimental').strip().lower()
     if c in ('stable', 'paid'):
         c = 'main'
-    if c not in ('main', 'experimental'):
+    if c not in ('main', 'experimental', 'thea'):
         c = 'experimental'
     return c
 
@@ -184,6 +184,8 @@ def _channel_kind_label(channel: str) -> str:
     c = str(channel or '').strip().lower()
     if c == 'experimental':
         return 'Experimental / testing build'
+    if c == 'thea':
+        return 'Thea'
     return 'ZubCut'
 
 
@@ -202,7 +204,13 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._install_percent_keybind_row()
         self._install_trickle_keybind_row()
         self._install_clumsy_controls()
-        if _normalized_update_channel_setting() in ('main', 'experimental'):
+        self._install_livebox_password()
+        if _normalized_update_channel_setting() == 'thea':
+            self.labelKeyPctCut.hide()
+            self.keySeqPctCut.hide()
+            self.labelKeyTrickle.hide()
+            self.keySeqTrickle.hide()
+        if _normalized_update_channel_setting() in ('main', 'experimental', 'thea'):
             self.btnLicenseSignIn = QPushButton('Sign in or change license…', self.centralwidget)
             self.btnLicenseSignIn.setObjectName('btnLicenseSignIn')
             self.btnLicenseSignIn.setMinimumHeight(34)
@@ -273,6 +281,22 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._clumsy_toggle_guard = False
         self.chkClumsy.stateChanged.connect(self._on_clumsy_checkbox_changed)
         self.btnClumsyInstall.clicked.connect(self._on_clumsy_install_clicked)
+
+    def _install_livebox_password(self) -> None:
+        self.lblLiveboxPassword = QLabel('Livebox admin password', self.gridLayoutWidget_2)
+        self.lblLiveboxPassword.setObjectName('lblLiveboxPassword')
+        self.edtLiveboxPassword = QLineEdit(self.gridLayoutWidget_2)
+        self.edtLiveboxPassword.setObjectName('edtLiveboxPassword')
+        self.edtLiveboxPassword.setEchoMode(QLineEdit.Password)
+        self.edtLiveboxPassword.setPlaceholderText('Password printed on the Livebox')
+        self.edtLiveboxPassword.setToolTip(
+            'Username is admin. This is the password on the Livebox sticker, not the Orange account.'
+        )
+        self.gridLayout_3.addWidget(self.lblLiveboxPassword, 4, 0, 1, 2)
+        self.gridLayout_3.addWidget(self.edtLiveboxPassword, 4, 2, 1, 2)
+        thea = _normalized_update_channel_setting() == 'thea'
+        self.lblLiveboxPassword.setVisible(thea)
+        self.edtLiveboxPassword.setVisible(thea)
 
     def _fix_network_interface_combo(self) -> None:
         """Visible adapter list — combo popups fail in this frameless + scroll window."""
@@ -444,6 +468,15 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._layout_size_locked = True
 
     def _refresh_clumsy_settings_widgets(self):
+        if _normalized_update_channel_setting() == 'thea':
+            self.chkClumsy.hide()
+            self.btnClumsyInstall.hide()
+            self.lblClumsyPath.hide()
+            self.lblLiveboxPassword.show()
+            self.edtLiveboxPassword.show()
+            return
+        self.lblLiveboxPassword.hide()
+        self.edtLiveboxPassword.hide()
         if not sys.platform.startswith('win'):
             sig = ('hidden',)
             if sig == getattr(self, '_clumsy_widgets_sig', None):
@@ -754,9 +787,14 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 'show_scan_mac_column': show_mac,
                 'show_scan_vendor_column': show_ven,
                 'traffic_percent': traffic_pct,
-                'clumsy_mode': clumsy_mode,
+                'clumsy_mode': False if _normalized_update_channel_setting() == 'thea' else clumsy_mode,
             }
         )
+        if (
+            getattr(self, 'edtLiveboxPassword', None) is not None
+            and self.edtLiveboxPassword.isVisible()
+        ):
+            set_settings('livebox_admin_password', self.edtLiveboxPassword.text())
 
         if getattr(self.app, 'clumzy_mode_shell', False):
             if hasattr(self.app, 'refresh_keyboard_shortcuts_from_settings'):
@@ -957,6 +995,8 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._clumsy_toggle_guard = True
         self.chkClumsy.setChecked(clumsy_mode)
         self._clumsy_toggle_guard = False
+        if getattr(self, 'edtLiveboxPassword', None) is not None:
+            self.edtLiveboxPassword.setText(str(s.get('livebox_admin_password') or ''))
         self._refresh_clumsy_settings_widgets()
         self._apply_clumzy_unavailable_controls()
 

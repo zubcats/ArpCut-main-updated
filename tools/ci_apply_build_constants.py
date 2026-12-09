@@ -19,6 +19,22 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+def resolve_update_channel(ref_name: str, ref_type: str, requested: str) -> str:
+    """Map the git ref and an optional workflow input to a baked update channel."""
+    ref_name = (ref_name or '').lower()
+    ref_type = (ref_type or '').lower()
+    requested = (requested or '').strip().lower()
+    if requested in ('stable', 'main'):
+        return 'main'
+    if requested == 'experimental':
+        return 'experimental'
+    if requested == 'thea' or ref_name == 'thea':
+        return 'thea'
+    if ref_name == 'main' or ref_type == 'tag':
+        return 'main'
+    return 'experimental'
+
+
 def main() -> None:
     p = Path("src/constants.py")
     if not p.is_file():
@@ -31,17 +47,11 @@ def main() -> None:
             "constants.py is missing LICENSE_PUBLIC_KEY_B64 (unexpected layout after ci-blessed copy)."
         )
 
-    ref_name = os.getenv("REF_NAME", "").lower()
-    ref_type = os.getenv("REF_TYPE", "").lower()
-    requested = os.getenv("REQUESTED_CHANNEL", "").strip().lower()
-    if requested in ("stable", "main"):
-        channel = "main"
-    elif requested == "experimental":
-        channel = "experimental"
-    elif ref_name == "main" or ref_type == "tag":
-        channel = "main"
-    else:
-        channel = "experimental"
+    channel = resolve_update_channel(
+        os.getenv("REF_NAME", ""),
+        os.getenv("REF_TYPE", ""),
+        os.getenv("REQUESTED_CHANNEL", ""),
+    )
 
     main_url = os.getenv("UPDATE_URL_MAIN", "")
     experimental_url = os.getenv("UPDATE_URL_EXPERIMENTAL", "")
@@ -65,12 +75,12 @@ def main() -> None:
     if experimental_url:
         txt = _sub_assign("UPDATE_DOWNLOAD_URL_EXPERIMENTAL", repr(experimental_url), txt)
 
-    if channel in ("main", "experimental") and not lic_pubkey:
+    if channel in ("main", "experimental", "thea") and not lic_pubkey:
         raise SystemExit(
             "Missing required secret LICENSE_PUBLIC_KEY_B64 (or PAID_LICENSE_PUBLIC_KEY_B64) "
-            "for main/experimental builds."
+            "for main/experimental/thea builds."
         )
-    if channel in ("main", "experimental") and lic_pubkey:
+    if channel in ("main", "experimental", "thea") and lic_pubkey:
         if "LICENSE_PUBLIC_KEY_B64" not in txt:
             raise SystemExit("constants.py is missing LICENSE_PUBLIC_KEY_B64; cannot inject signing key.")
         # Negative lookahead so LICENSE_PUBLIC_KEY_B64_PREV is not overwritten.
@@ -101,7 +111,7 @@ def main() -> None:
             txt,
             flags=re.M,
         )
-    elif channel in ("main", "experimental") and lic_pubkey and not signin_url:
+    elif channel in ("main", "experimental", "thea") and lic_pubkey and not signin_url:
         print(
             "NOTE: LICENSE_SIGNIN_URL secret not set; using default from constants.py",
             file=sys.stderr,
@@ -118,7 +128,7 @@ def main() -> None:
             txt,
             flags=re.M,
         )
-    elif channel in ("main", "experimental"):
+    elif channel in ("main", "experimental", "thea"):
         print(
             "NOTE: CRASH_INGEST_TOKEN secret not set; POST /crash stays open unless Worker secret is unset too.",
             file=sys.stderr,

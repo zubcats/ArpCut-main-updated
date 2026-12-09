@@ -19,6 +19,7 @@ Get the latest installer from **[Releases](https://github.com/zubcats/ZubCut/rel
 |--------|-----------|--------|
 | **Stable** | `ZubCut-Setup.exe` (`stable-latest`) | `main` |
 | **Experimental** | `ZubCut-Setup-experimental.exe` (`experimental-latest`) | `experimental` |
+| **Thea** | `ZubCut-Setup-thea.exe` (`thea-latest`) | `thea` |
 
 **Before you run**
 

@@ -38,6 +38,11 @@ class ImpairmentLagMixin:
                 return
             if _focus_widget_absorbs_letter_key(QApplication.focusWidget()):
                 return
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build() and getattr(self, '_thea_lag_on', False):
+            self._thea_stop_lag(unblock=True)
+            return
         if self.lag_active and self.lag_device_mac:
             lag_edge = 'stop'
             if self._ignore_duplicate_toggle_edge('lag', self.lag_device_mac, lag_edge):
@@ -103,6 +108,11 @@ class ImpairmentLagMixin:
 
 
     def startLagSwitch(self, device):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            self._thea_start_lag(device)
+            return
         device = self._resolve_flow_start_device(dict(device))
         if not _is_valid_ip(device.get('ip') or ''):
             self.log('Target has no IP yet — cannot start lag.', 'red')
@@ -700,6 +710,11 @@ class ImpairmentLagMixin:
 
 
     def stopLagSwitch(self, refresh_dialog=True):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            self._thea_stop_lag(unblock=True)
+            return
         if not self.lag_active:
             self._ics_teardown_gate_if_idle()
             return

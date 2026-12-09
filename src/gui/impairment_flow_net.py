@@ -12,6 +12,10 @@ from gui.impairment_shared import UI_LOG_RESTORE_FG
 
 class ImpairmentFlowNetMixin:
     def _on_main_flow_toggle_context_menu(self, pos):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            return
         w = self.sender()
         if w is None:
             return
@@ -24,6 +28,10 @@ class ImpairmentFlowNetMixin:
 
 
     def _open_advanced_lag_settings(self):
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            return
         try:
             from tools.utils_gui import repair_settings
 
@@ -69,6 +77,13 @@ class ImpairmentFlowNetMixin:
 
     def _teardown_all_attacks(self, *, log: bool = False) -> dict:
         """Stop lag/kill/dupe/MITM and remove all ZubCut firewall blocks (exit + startup)."""
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            try:
+                self._thea_release_all()
+            except Exception:
+                pass
         self._cancel_deferred_flow_starts()
         extra_ips: list = []
         for v in self.killer.killed.values():

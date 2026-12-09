@@ -174,7 +174,7 @@ def _license_gated_build() -> bool:
     c = str(UPDATE_CHANNEL or '').strip().lower()
     if c in ('stable', 'paid'):
         c = 'main'
-    return c in ('main', 'experimental')
+    return c in ('main', 'experimental', 'thea')
 
 
 def _validate_license_or_exit(icon) -> None:
@@ -498,6 +498,13 @@ if __name__ == "__main__":
         _clumzy_on = bool(_gs_mode('clumsy_mode'))
     except Exception:
         _clumzy_on = False
+    try:
+        from tools.updater_core import is_thea_build
+
+        if is_thea_build():
+            _clumzy_on = False
+    except Exception:
+        pass
     if _clumzy_on and _sys.platform.startswith('win'):
         from gui.clumzy_mode_window import run_clumzy_mode
 
