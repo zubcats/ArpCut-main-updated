@@ -1219,13 +1219,13 @@ class ZubCutApp(
         self.groupDupeInlineLayout.addWidget(self.lblDupeCountdownMain)
         self.gridLayout.addWidget(self.groupDupeInline, 6, 5, 1, 4)
 
-        # Left companion: one UDP port, trickled on the Wi-Fi forwarder.
+        # Same outer height as Lag/Dupe so the device table keeps its space.
         self.groupInlineReserve = QGroupBox('UDP Trickle', self.centralwidget)
         self.groupInlineReserve.setObjectName('groupInlineReserve')
-        self.groupInlineReserve.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.groupInlineReserve.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.groupInlineReserveLayout = QVBoxLayout(self.groupInlineReserve)
-        self.groupInlineReserveLayout.setContentsMargins(8, 8, 8, 8)
-        self.groupInlineReserveLayout.setSpacing(4)
+        self.groupInlineReserveLayout.setContentsMargins(8, 4, 8, 4)
+        self.groupInlineReserveLayout.setSpacing(2)
 
         self.udpTricklePortRow = QHBoxLayout()
         self.udpTricklePortRow.setSpacing(6)
@@ -1237,28 +1237,11 @@ class ZubCutApp(
         self.spinUdpTricklePort.setRange(0, 65535)
         self.spinUdpTricklePort.setValue(0)
         self.spinUdpTricklePort.setMinimumWidth(72)
-        self.spinUdpTricklePort.setToolTip('UDP port to lag. 0 lags nothing.')
+        self.spinUdpTricklePort.setToolTip('UDP port to lag. 0 lags nothing. Both directions are held.')
         self.udpTricklePortRow.addWidget(self.spinUdpTricklePort)
-        self.chkUdpTrickleIn = QCheckBox('In', self.groupInlineReserve)
-        self.chkUdpTrickleIn.setObjectName('chkUdpTrickleIn')
-        self.chkUdpTrickleIn.setChecked(True)
-        self.chkUdpTrickleIn.setToolTip('Hold packets coming back to the console on this UDP port.')
-        self.chkUdpTrickleOut = QCheckBox('Out', self.groupInlineReserve)
-        self.chkUdpTrickleOut.setObjectName('chkUdpTrickleOut')
-        self.chkUdpTrickleOut.setChecked(True)
-        self.chkUdpTrickleOut.setToolTip('Hold packets leaving the console on this UDP port.')
-        for _trickle_chk in (self.chkUdpTrickleIn, self.chkUdpTrickleOut):
-            _trickle_chk.setAttribute(Qt.WA_StyledBackground, True)
-        self.udpTricklePortRow.addWidget(self.chkUdpTrickleIn)
-        self.udpTricklePortRow.addWidget(self.chkUdpTrickleOut)
-        self.udpTricklePortRow.addStretch(1)
-        self.groupInlineReserveLayout.addLayout(self.udpTricklePortRow)
-
-        self.udpTrickleRateRow = QHBoxLayout()
-        self.udpTrickleRateRow.setSpacing(6)
         self.lblUdpTricklePackets = QLabel('Packets', self.groupInlineReserve)
         self.lblUdpTricklePackets.setObjectName('lblUdpTricklePackets')
-        self.udpTrickleRateRow.addWidget(self.lblUdpTricklePackets)
+        self.udpTricklePortRow.addWidget(self.lblUdpTricklePackets)
         self.spinUdpTricklePackets = QSpinBox(self.groupInlineReserve)
         self.spinUdpTricklePackets.setObjectName('spinUdpTricklePackets')
         self.spinUdpTricklePackets.setRange(0, 9999)
@@ -1267,10 +1250,10 @@ class ZubCutApp(
         self.spinUdpTricklePackets.setToolTip(
             'How many packets this queue lets through each interval.'
         )
-        self.udpTrickleRateRow.addWidget(self.spinUdpTricklePackets)
+        self.udpTricklePortRow.addWidget(self.spinUdpTricklePackets)
         self.lblUdpTrickleInterval = QLabel('Interval', self.groupInlineReserve)
         self.lblUdpTrickleInterval.setObjectName('lblUdpTrickleInterval')
-        self.udpTrickleRateRow.addWidget(self.lblUdpTrickleInterval)
+        self.udpTricklePortRow.addWidget(self.lblUdpTrickleInterval)
         self.spinUdpTrickleInterval = QSpinBox(self.groupInlineReserve)
         self.spinUdpTrickleInterval.setObjectName('spinUdpTrickleInterval')
         self.spinUdpTrickleInterval.setRange(1, 60000)
@@ -1278,31 +1261,32 @@ class ZubCutApp(
         self.spinUdpTrickleInterval.setSuffix(' ms')
         self.spinUdpTrickleInterval.setMinimumWidth(88)
         self.spinUdpTrickleInterval.setToolTip('How often this queue releases its packets.')
-        self.udpTrickleRateRow.addWidget(self.spinUdpTrickleInterval)
-        self.udpTrickleRateRow.addStretch(1)
-        self.lblUdpTrickleQueued = QLabel('Queued: 0', self.groupInlineReserve)
-        self.lblUdpTrickleQueued.setObjectName('lblUdpTrickleQueued')
-        self.lblUdpTrickleQueued.setToolTip('Packets held in this queue.')
-        self.udpTrickleRateRow.addWidget(self.lblUdpTrickleQueued)
-        self.groupInlineReserveLayout.addLayout(self.udpTrickleRateRow)
+        self.udpTricklePortRow.addWidget(self.spinUdpTrickleInterval)
+        self.udpTricklePortRow.addStretch(1)
+        self.groupInlineReserveLayout.addLayout(self.udpTricklePortRow)
 
         self.udpTrickleButtonRow = QHBoxLayout()
-        self.udpTrickleButtonRow.setContentsMargins(0, 2, 0, 0)
-        self.udpTrickleButtonRow.addStretch(8)
+        self.udpTrickleButtonRow.setContentsMargins(0, 0, 0, 0)
+        self.udpTrickleButtonRow.setSpacing(0)
+        self._udpTrickleBtnLeft = QWidget(self.groupInlineReserve)
+        self._udpTrickleBtnRight = QWidget(self.groupInlineReserve)
         self.btnUdpTrickle = QPushButton('UDP Trickle: OFF', self.groupInlineReserve)
         self.btnUdpTrickle.setObjectName('btnUdpTrickle')
         self.btnUdpTrickle.setAttribute(Qt.WA_StyledBackground, True)
         self.btnUdpTrickle.setAutoDefault(False)
         self.btnUdpTrickle.setDefault(False)
-        self.btnUdpTrickle.setMinimumHeight(61)
-        self.btnUdpTrickle.setMaximumHeight(61)
-        self.btnUdpTrickle.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btnUdpTrickle.setFixedHeight(26)
+        self.btnUdpTrickle.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.btnUdpTrickle.setToolTip(
-            'Lag one UDP port on Wi-Fi. Other ports keep moving. '
-            'Packets is how many to release each interval.'
+            'Lag one UDP port on Wi-Fi, both directions. Other ports keep moving. '
+            'While it is on, the button shows how many packets are queued.'
         )
-        self.udpTrickleButtonRow.addWidget(self.btnUdpTrickle, 84)
-        self.udpTrickleButtonRow.addStretch(8)
+        for _gap in (self._udpTrickleBtnLeft, self._udpTrickleBtnRight):
+            _gap.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Ignored)
+            _gap.setFixedSize(0, 1)
+        self.udpTrickleButtonRow.addWidget(self._udpTrickleBtnLeft)
+        self.udpTrickleButtonRow.addWidget(self.btnUdpTrickle)
+        self.udpTrickleButtonRow.addWidget(self._udpTrickleBtnRight)
         self.groupInlineReserveLayout.addLayout(self.udpTrickleButtonRow)
         self.gridLayout.addWidget(self.groupInlineReserve, 7, 1, 1, 4)
         self._apply_saved_udp_trickle_controls()
@@ -1310,8 +1294,6 @@ class ZubCutApp(
         self.spinUdpTricklePort.valueChanged.connect(self._on_udp_trickle_settings_changed)
         self.spinUdpTricklePackets.valueChanged.connect(self._on_udp_trickle_settings_changed)
         self.spinUdpTrickleInterval.valueChanged.connect(self._on_udp_trickle_settings_changed)
-        self.chkUdpTrickleIn.toggled.connect(self._on_udp_trickle_settings_changed)
-        self.chkUdpTrickleOut.toggled.connect(self._on_udp_trickle_settings_changed)
         self._udp_trickle_timer = QTimer(self)
         self._udp_trickle_timer.setInterval(100)
         self._udp_trickle_timer.timeout.connect(self._refresh_udp_trickle_queued)
@@ -1319,10 +1301,10 @@ class ZubCutApp(
 
         self.groupPercentCutInline = QGroupBox('Percent Cut Controls', self.centralwidget)
         self.groupPercentCutInline.setObjectName('groupPercentCutInline')
-        self.groupPercentCutInline.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        self.groupPercentCutInline.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.groupPercentCutInlineLayout = QVBoxLayout(self.groupPercentCutInline)
-        self.groupPercentCutInlineLayout.setContentsMargins(8, 8, 8, 8)
-        self.groupPercentCutInlineLayout.setSpacing(4)
+        self.groupPercentCutInlineLayout.setContentsMargins(8, 4, 8, 4)
+        self.groupPercentCutInlineLayout.setSpacing(2)
 
         self.percentCutRow = QHBoxLayout()
         self.percentCutRow.setSpacing(8)
@@ -1335,6 +1317,7 @@ class ZubCutApp(
         self.sliderPercentCutMain.setRange(1, 100)
         self.sliderPercentCutMain.setSingleStep(1)
         self.sliderPercentCutMain.setMinimumWidth(120)
+        self.sliderPercentCutMain.setFixedHeight(24)
         self.sliderPercentCutMain.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.percentCutRow.addWidget(self.sliderPercentCutMain, 1)
         self.spinPercentCutMain = QSpinBox(self.groupPercentCutInline)
@@ -1359,19 +1342,23 @@ class ZubCutApp(
         self.btnPercentCut.setAttribute(Qt.WA_StyledBackground, True)
         self.btnPercentCut.setAutoDefault(False)
         self.btnPercentCut.setDefault(False)
-        # 85% of the old 72px bar so the slider and value stay easy to use.
-        self.btnPercentCut.setMinimumHeight(61)
-        self.btnPercentCut.setMaximumHeight(61)
-        self.btnPercentCut.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.btnPercentCut.setFixedHeight(26)
+        self.btnPercentCut.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.btnPercentCut.setToolTip(
             'Percent Cut — drops that much of the victim traffic (1% cut ≈ 99% still passes). '
             'On PC hotspot uses WinDivert byte budgeting, not full pause. Shortcut: K.'
         )
         self.percentCutButtonRow = QHBoxLayout()
-        self.percentCutButtonRow.setContentsMargins(0, 2, 0, 0)
-        self.percentCutButtonRow.addStretch(8)
-        self.percentCutButtonRow.addWidget(self.btnPercentCut, 84)
-        self.percentCutButtonRow.addStretch(8)
+        self.percentCutButtonRow.setContentsMargins(0, 0, 0, 0)
+        self.percentCutButtonRow.setSpacing(0)
+        self._percentCutBtnLeft = QWidget(self.groupPercentCutInline)
+        self._percentCutBtnRight = QWidget(self.groupPercentCutInline)
+        for _gap in (self._percentCutBtnLeft, self._percentCutBtnRight):
+            _gap.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Ignored)
+            _gap.setFixedSize(0, 1)
+        self.percentCutButtonRow.addWidget(self._percentCutBtnLeft)
+        self.percentCutButtonRow.addWidget(self.btnPercentCut)
+        self.percentCutButtonRow.addWidget(self._percentCutBtnRight)
         self.groupPercentCutInlineLayout.addLayout(self.percentCutButtonRow)
         self.gridLayout.addWidget(self.groupPercentCutInline, 7, 5, 1, 4)
         self.btnPercentCut.pressed.connect(lambda: self.togglePercentCut('mouse_pressed'))
@@ -1834,6 +1821,7 @@ class ZubCutApp(
         Connect TaskBar icon to progressbar
         """
         super().showEvent(event)
+        QTimer.singleShot(0, self._sync_lower_flow_chrome)
         if sys.platform == 'win32':
             # Qt may (re)apply small window icons after first show; push Win32 icons several times.
             def _push_hwnd_icons():
@@ -1868,10 +1856,83 @@ class ZubCutApp(
             else:
                 hh.setSectionResizeMode(c, QHeaderView.Stretch)
 
+    def _sync_lower_flow_chrome(self) -> None:
+        """Keep Trickle and Percent Cut the same height as Lag and Dupe.
+
+        Their buttons sit slightly inside the Lag Switch and Dupe buttons,
+        centered on them, and follow those buttons when the window resizes.
+        """
+        if not hasattr(self, 'groupLagInline') or not hasattr(self, 'btnUdpTrickle'):
+            return
+        if getattr(self, '_syncing_lower_flow', False):
+            return
+        target = max(
+            self.groupLagInline.sizeHint().height(),
+            self.groupDupeInline.sizeHint().height(),
+        )
+        if target < 40:
+            return
+        self._syncing_lower_flow = True
+        try:
+            pairs = (
+                (self.groupInlineReserve, self.btnUdpTrickle),
+                (self.groupPercentCutInline, self.btnPercentCut),
+            )
+            rooms = []
+            for box, btn in pairs:
+                chrome = box.minimumSizeHint().height() - max(1, btn.height())
+                rooms.append(target - chrome)
+            room = max(22, min(rooms))
+            for _box, btn in pairs:
+                if btn.height() != room:
+                    btn.setFixedHeight(room)
+            for box, _btn in pairs:
+                if box.height() != target or box.maximumHeight() != target:
+                    box.setFixedHeight(target)
+            self._center_flow_button(
+                self.btnLagSwitch,
+                self.btnUdpTrickle,
+                self._udpTrickleBtnLeft,
+                self._udpTrickleBtnRight,
+                self.groupInlineReserve,
+            )
+            self._center_flow_button(
+                self.btnDupe,
+                self.btnPercentCut,
+                self._percentCutBtnLeft,
+                self._percentCutBtnRight,
+                self.groupPercentCutInline,
+            )
+        finally:
+            self._syncing_lower_flow = False
+
+    def _center_flow_button(self, anchor, button, left_gap, right_gap, box) -> None:
+        if anchor.width() < 40 or box.width() < 40:
+            return
+        width = max(96, int(anchor.width() * 0.92))
+        contents = box.contentsRect()
+        margins = box.layout().contentsMargins()
+        inner_left = contents.left() + margins.left()
+        inner_width = max(0, contents.width() - margins.left() - margins.right())
+        if inner_width < 40:
+            return
+        width = min(width, inner_width)
+        center = box.mapFromGlobal(anchor.mapToGlobal(anchor.rect().center()))
+        left = int(center.x() - width / 2) - inner_left
+        left = max(0, min(left, inner_width - width))
+        right = max(0, inner_width - left - width)
+        if button.width() != width:
+            button.setFixedWidth(width)
+        if left_gap.width() != left:
+            left_gap.setFixedSize(left, 1)
+        if right_gap.width() != right:
+            right_gap.setFixedSize(right, 1)
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._apply_scan_table_column_layout()
         self._apply_status_strip_elide()
+        self._sync_lower_flow_chrome()
 
     def _repolish_chrome_pushbuttons(self):
         """Re-resolve app QSS on toolbar + bottom chrome (Fusion hover on icon QPushButtons)."""
@@ -2896,16 +2957,7 @@ class ZubCutApp(
             f'QGroupBox#groupPercentCutInline QLabel, QGroupBox#groupInlineReserve QLabel {{'
             f' color: {admin_bg}; background-color: transparent; }}'
             f'QLabel#lblPercentCut {{ color: {admin_bg}; background-color: transparent; }}'
-            f'QLabel#lblUdpTrickleQueued {{ color: {sel_bg}; font-weight: bold; background-color: transparent; }}'
-            f'QGroupBox#groupInlineReserve QCheckBox {{ color: {admin_bg}; background-color: transparent; }}'
-            f'QGroupBox#groupInlineReserve QCheckBox:hover {{ color: {sel_bg}; background-color: transparent; }}'
-            f'QGroupBox#groupInlineReserve QCheckBox::indicator {{'
-            f' image: none; width: 13px; height: 13px; border-radius: 2px; border: 1px solid #5D706E;'
-            f' background-color: transparent; }}'
-            f'QGroupBox#groupInlineReserve QCheckBox::indicator:checked {{'
-            f' image: none; background-color: {sel_bg}; border: 1px solid #5D706E; }}'
-            f'QGroupBox#groupInlineReserve QCheckBox::indicator:hover {{'
-            f' image: none; border: 1px solid {sel_bg}; }}'
+            'QPushButton#btnUdpTrickle, QPushButton#btnPercentCut { padding: 0px 8px; }'
             'QGroupBox#groupInlineReserve QSpinBox {'
             f' min-height: 24px; border: 1px solid {admin_bg}; border-radius: 4px;'
             f' padding: 2px 6px; background-color: {field_bg}; color: {admin_bg}; }}'
@@ -2947,6 +2999,7 @@ class ZubCutApp(
         )
         self.groupPercentCutInline.setStyleSheet(percent_style)
         self.groupInlineReserve.setStyleSheet(percent_style)
+        self._sync_lower_flow_chrome()
 
     def _update_scan_count_status(self):
         """Update device/kill counts in lblright + tray without rebuilding the scan table."""

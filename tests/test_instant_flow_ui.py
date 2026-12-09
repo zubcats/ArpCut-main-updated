@@ -157,7 +157,8 @@ class TestInstantFlowUi(unittest.TestCase):
         self.assertIn('addWidget(self.groupPercentCutInline, 7, 5, 1, 4)', src)
         self.assertIn("QPushButton('Percent Cut: OFF', self.groupPercentCutInline)", src)
         self.assertNotIn('addWidget(self.btnPercentCut, 7,', src)
-        self.assertIn('setMinimumHeight(61)', src)
+        self.assertIn('def _sync_lower_flow_chrome', src)
+        self.assertIn('anchor.width() * 0.92', src)
         self.assertIn('QGroupBox#groupPercentCutInline, QGroupBox#groupInlineReserve', src)
         self.assertIn('border: 1px solid {sel_bg}', src)
         # Lag and Dupe panels stay on the row above, unchanged.

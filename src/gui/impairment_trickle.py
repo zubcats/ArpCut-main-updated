@@ -19,32 +19,20 @@ class ImpairmentTrickleMixin:
             value = default
         return max(lo, min(hi, value))
 
-    def _udp_trickle_saved_bool(self, key: str, default: bool = True) -> bool:
-        value = get_settings(key, default)
-        if isinstance(value, str):
-            return value.strip().lower() in ('1', 'true', 'yes', 'on')
-        return bool(value)
-
     def _apply_saved_udp_trickle_controls(self) -> None:
         port = self._udp_trickle_saved_int('udp_trickle_port', 0, 0, 65535)
         packets = self._udp_trickle_saved_int('udp_trickle_packets', 1, 0, 9999)
         interval = self._udp_trickle_saved_int('udp_trickle_interval', 100, 1, 60000)
-        inbound = self._udp_trickle_saved_bool('udp_trickle_in', True)
-        outbound = self._udp_trickle_saved_bool('udp_trickle_out', True)
         widgets = (
             self.spinUdpTricklePort,
             self.spinUdpTricklePackets,
             self.spinUdpTrickleInterval,
-            self.chkUdpTrickleIn,
-            self.chkUdpTrickleOut,
         )
         for widget in widgets:
             widget.blockSignals(True)
         self.spinUdpTricklePort.setValue(port)
         self.spinUdpTricklePackets.setValue(packets)
         self.spinUdpTrickleInterval.setValue(interval)
-        self.chkUdpTrickleIn.setChecked(inbound)
-        self.chkUdpTrickleOut.setChecked(outbound)
         for widget in widgets:
             widget.blockSignals(False)
 
@@ -55,8 +43,8 @@ class ImpairmentTrickleMixin:
                     'udp_trickle_port': int(self.spinUdpTricklePort.value()),
                     'udp_trickle_packets': int(self.spinUdpTricklePackets.value()),
                     'udp_trickle_interval': int(self.spinUdpTrickleInterval.value()),
-                    'udp_trickle_in': bool(self.chkUdpTrickleIn.isChecked()),
-                    'udp_trickle_out': bool(self.chkUdpTrickleOut.isChecked()),
+                    'udp_trickle_in': True,
+                    'udp_trickle_out': True,
                 }
             )
         except Exception:
@@ -65,8 +53,8 @@ class ImpairmentTrickleMixin:
     def _udp_trickle_spec(self) -> dict:
         return {
             'port': int(self.spinUdpTricklePort.value()),
-            'inbound': bool(self.chkUdpTrickleIn.isChecked()),
-            'outbound': bool(self.chkUdpTrickleOut.isChecked()),
+            'inbound': True,
+            'outbound': True,
             'packets': int(self.spinUdpTricklePackets.value()),
             'interval_ms': int(self.spinUdpTrickleInterval.value()),
         }
@@ -92,11 +80,16 @@ class ImpairmentTrickleMixin:
         ip = str(dev.get('ip') or '').strip() if isinstance(dev, dict) else ''
         if self._udp_trickle_ui_shows_on(mac, ip):
             port = int(self.spinUdpTricklePort.value())
-            self.btnUdpTrickle.setText(f'■ TRICKLE {port}')
-            self.btnUdpTrickle.setStyleSheet(self.BUTTON_ACTIVE_STYLE)
+            queued = self._udp_trickle_queued_count()
+            text = f'■ TRICKLE {port} · {queued}'
+            style = self.BUTTON_ACTIVE_STYLE
         else:
-            self.btnUdpTrickle.setText('UDP Trickle: OFF')
-            self.btnUdpTrickle.setStyleSheet(self.BUTTON_NORMAL_STYLE)
+            text = 'UDP Trickle: OFF'
+            style = self.BUTTON_NORMAL_STYLE
+        if self.btnUdpTrickle.text() != text:
+            self.btnUdpTrickle.setText(text)
+        if self.btnUdpTrickle.styleSheet() != style:
+            self.btnUdpTrickle.setStyleSheet(style)
 
     def _on_udp_trickle_settings_changed(self, *_args) -> None:
         self._save_udp_trickle_settings()
@@ -108,21 +101,22 @@ class ImpairmentTrickleMixin:
                 pass
         self._updateUdpTrickleButtonState()
 
-    def _refresh_udp_trickle_queued(self) -> None:
-        if not hasattr(self, 'lblUdpTrickleQueued'):
-            return
-        count = 0
+    def _udp_trickle_queued_count(self) -> int:
         mac = str(getattr(self, 'udp_trickle_device_mac', None) or '').strip()
-        if getattr(self, 'udp_trickle_active', False) and mac:
-            fw = (getattr(self.killer, 'forwarders', None) or {}).get(mac)
-            if fw is not None and hasattr(fw, 'udp_trickle_queued'):
-                try:
-                    count = int(fw.udp_trickle_queued())
-                except Exception:
-                    count = 0
-        text = f'Queued: {count}'
-        if self.lblUdpTrickleQueued.text() != text:
-            self.lblUdpTrickleQueued.setText(text)
+        if not getattr(self, 'udp_trickle_active', False) or not mac:
+            return 0
+        fw = (getattr(self.killer, 'forwarders', None) or {}).get(mac)
+        if fw is None or not hasattr(fw, 'udp_trickle_queued'):
+            return 0
+        try:
+            return int(fw.udp_trickle_queued())
+        except Exception:
+            return 0
+
+    def _refresh_udp_trickle_queued(self) -> None:
+        if not getattr(self, 'udp_trickle_active', False):
+            return
+        self._updateUdpTrickleButtonState()
 
     def _trickle_prepare_router(self, device: dict) -> dict:
         dev = dict(device)
