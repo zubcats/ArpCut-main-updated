@@ -2240,6 +2240,18 @@ class Killer:
         # Same isolation path as poison: STA unicast never reaches a
         # router-wired PS5. Do not gate this on the bind name.
         bcast = 'ff:ff:ff:ff:ff:ff'
+        # Kill told the router the PS5 is at this PC. A later who-has for the
+        # gateway is answered to that stale MAC, so the PS5 never sees it and
+        # stays cut after OFF. Ask the PS5 to answer the router first; the
+        # reply is on the PS5's own ethernet and puts the real MAC back.
+        find_ps5 = Ether(src=src, dst=bcast) / ARP(
+            op=1,
+            psrc=router_ip,
+            hwsrc=router_mac,
+            pdst=victim_ip,
+            hwdst='00:00:00:00:00:00',
+        )
+        frames.extend([find_ps5, find_ps5])
         # Captured on this mesh: hwsrc=PS5 is ignored; psrc=0.0.0.0 is
         # answered with target 0.0.0.0. hwsrc=broadcast and psrc=the PS5
         # makes the Starlink flood a reply aimed at the PS5 IP.

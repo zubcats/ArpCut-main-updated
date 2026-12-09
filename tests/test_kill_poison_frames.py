@@ -125,7 +125,12 @@ class TestKillRestoreFrames(unittest.TestCase):
         frames = k._restore_frames(victim)
         self.assertTrue(frames)
         bcast = [f for f in frames if str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff']
-        gateway = [f for f in bcast if str(f[ARP].psrc) == '192.168.1.1']
+        gateway = [
+            f
+            for f in bcast
+            if str(f[ARP].psrc) == '192.168.1.1'
+            and str(f[ARP].hwdst).lower() == '00:e4:21:44:ed:0c'
+        ]
         self.assertEqual(len(gateway), 4)
         as_router = [
             f for f in gateway if str(f[Ether].src).lower() == '74:24:9f:3a:a3:75'
@@ -176,6 +181,35 @@ class TestKillRestoreFrames(unittest.TestCase):
         ]
         self.assertGreaterEqual(len(discover), 1)
 
+    def test_restore_asks_ps5_to_answer_the_router_before_the_gateway_who_has(self) -> None:
+        from scapy.all import ARP, Ether
+
+        k = self._killer(wifi=True)
+        victim = {'ip': '192.168.1.248', 'mac': '00:e4:21:44:ed:0c'}
+        frames = k._restore_frames(victim)
+        find_at = None
+        solicit_at = None
+        for i, f in enumerate(frames):
+            if str(f[Ether].dst).lower() != 'ff:ff:ff:ff:ff:ff' or int(f[ARP].op) != 1:
+                continue
+            if (
+                find_at is None
+                and str(f[ARP].psrc) == '192.168.1.1'
+                and str(f[ARP].hwsrc).lower() == '74:24:9f:3a:a3:75'
+                and str(f[ARP].pdst) == '192.168.1.248'
+            ):
+                find_at = i
+            if (
+                solicit_at is None
+                and str(f[ARP].psrc) == '192.168.1.248'
+                and str(f[ARP].hwsrc).lower() == 'ff:ff:ff:ff:ff:ff'
+                and str(f[ARP].pdst) == '192.168.1.1'
+            ):
+                solicit_at = i
+        self.assertIsNotNone(find_at)
+        self.assertIsNotNone(solicit_at)
+        self.assertLess(find_at, solicit_at)
+
     def test_restore_uses_kill_on_gateway_when_cache_points_at_pc(self) -> None:
         from scapy.all import ARP
 
@@ -197,7 +231,12 @@ class TestKillRestoreFrames(unittest.TestCase):
         victim = {'ip': '192.168.1.248', 'mac': '00:e4:21:44:ed:0c'}
         frames = k._restore_frames(victim)
         bcast = [f for f in frames if str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff']
-        gateway = [f for f in bcast if str(f[ARP].psrc) == '192.168.1.1']
+        gateway = [
+            f
+            for f in bcast
+            if str(f[ARP].psrc) == '192.168.1.1'
+            and str(f[ARP].hwdst).lower() == '00:e4:21:44:ed:0c'
+        ]
         self.assertEqual(len(gateway), 4)
         for f in gateway:
             self.assertEqual(str(f[ARP].hwsrc).lower(), '74:24:9f:3a:a3:75')
