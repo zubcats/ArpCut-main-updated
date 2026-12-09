@@ -2327,6 +2327,9 @@ class ImpairmentMitmMixin:
             or self.dupe_active
             or self.mitm_shaping_active
             or self.percent_cut_active
+            # Trickle uses killer.killed without a Kill profile. Sweeping it
+            # restores the console's real router ARP while the button stays on.
+            or bool(getattr(self, 'udp_trickle_active', False))
         )
         if not flows_busy:
             cleared = False

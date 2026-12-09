@@ -28,7 +28,7 @@ class TestKillFullCutReinforce(unittest.TestCase):
         self.assertLess(poison_at, cut_at)
         self.assertLess(cut_at, disable_at)
         self.assertLess(disable_at, reinforce_at)
-        self.assertIn('aggressive=bool(traffic_cut and not ics_mode)', kill)
+        self.assertIn('aggressive = bool(traffic_cut and not ics_mode)', kill)
         # Reinforce only when traffic_cut (full Kill), not MITM-only arms.
         self.assertIn('if not ics_mode and traffic_cut:', kill)
         self.assertIn('self._reinforce_full_cut_async(victim)', kill)

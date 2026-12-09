@@ -271,6 +271,15 @@ class TestUdpTrickleUi(unittest.TestCase):
         )
         self.assertIn('self.killer.unkill(victim)', trickle)
         self.assertIn('heal_local_gateway_neighbor_async', trickle)
+        with open(os.path.join(_SRC, 'networking', 'killer.py'), encoding='utf-8') as handle:
+            killer_py = handle.read()
+        arm = killer_py[killer_py.index('def apply_udp_trickle') : killer_py.index('def update_udp_trickle')]
+        self.assertIn('aggressive=True', arm)
+        mitm = os.path.join(_SRC, 'gui', 'impairment_mitm.py')
+        with open(mitm, encoding='utf-8') as handle:
+            reconcile = handle.read()
+        reconcile = reconcile[reconcile.index('def _reconcile_idle_mitm_state'):]
+        self.assertIn('udp_trickle_active', reconcile)
         stop = trickle[trickle.index('def stopUdpTrickle'):]
         self.assertLess(stop.index('clear_udp_trickle'), stop.index('self.killer.unkill(victim)'))
         start = main.index('def ScanThread_Starter')

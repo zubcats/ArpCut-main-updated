@@ -56,7 +56,8 @@ class TestKillPoisonFrames(unittest.TestCase):
         self.assertIn('for frame in frames:', now)
         self.assertLess(now.index('for frame in frames:'), now.rindex('not in self.killed'))
         self.assertIn('for frame in frames:', worker)
-        self.assertIn('self._op_seq.get(victim[\'mac\']) != seq', worker)
+        self.assertIn('self._op_seq.get(mac) != seq', worker)
+        self.assertGreater(worker.index('frames = self._poison_frames(victim)'), worker.index('while ('))
 
     def test_poison_frames_include_request_and_reply(self) -> None:
         block = self._poison_block()
