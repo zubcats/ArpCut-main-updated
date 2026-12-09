@@ -1,5 +1,7 @@
 import heapq
 import random
+import struct
+import sys
 import threading
 import time
 from collections import deque
@@ -15,8 +17,64 @@ _MAX_DELAY_MS = 5000
 _MAX_DELAY_QUEUE_PACKETS = 2000
 # Upper bound for token-bucket rate (kbps); 10e6 kbps ≈ 10 Gbps.
 _MAX_SHAPING_KBPS = 10_000_000.0
-# After a stall, release at most this many intervals so the queue does not dump.
+# Clumzy queue.c releaseDue / divert.c CLOCK_WAITMS.
+# One shared queue, both directions, sport or dport. First tick only arms the
+# clock. Each interval lets `packets` through. A stall releases at most 50
+# intervals so the queue does not dump.
+_IP_PROTO_UDP = 17
 _TRICKLE_MAX_SLOTS = 50
+_TRICKLE_CLOCK_S = 0.04
+_TRICKLE_TIMER_RESOLUTION_MS = 4
+_trickle_timer_lock = threading.Lock()
+_trickle_timer_users = 0
+
+
+def _set_trickle_timer_resolution(active: bool) -> None:
+    """Match Clumzy startTimePeriod so the 40ms release clock is not stuck on 15ms."""
+    if not sys.platform.startswith('win'):
+        return
+    global _trickle_timer_users
+    try:
+        winmm = __import__('ctypes').WinDLL('winmm')
+    except Exception:
+        return
+    with _trickle_timer_lock:
+        if active:
+            if _trickle_timer_users == 0:
+                try:
+                    winmm.timeBeginPeriod(_TRICKLE_TIMER_RESOLUTION_MS)
+                except Exception:
+                    return
+            _trickle_timer_users += 1
+        elif _trickle_timer_users > 0:
+            _trickle_timer_users -= 1
+            if _trickle_timer_users == 0:
+                try:
+                    winmm.timeEndPeriod(_TRICKLE_TIMER_RESOLUTION_MS)
+                except Exception:
+                    pass
+
+
+def _udp_ports(pkt):
+    """Source and dest ports. Same match Clumzy classifyPort uses on the UDP header."""
+    try:
+        if pkt.haslayer('UDP'):
+            udp = pkt['UDP']
+            if udp.sport is not None and udp.dport is not None:
+                return int(udp.sport), int(udp.dport)
+    except Exception:
+        pass
+    try:
+        ip = pkt[IP]
+        if int(getattr(ip, 'proto', 0) or 0) != _IP_PROTO_UDP:
+            return None
+        payload = bytes(ip.payload)
+        if len(payload) < 4:
+            return None
+        sport, dport = struct.unpack_from('!HH', payload)
+        return int(sport), int(dport)
+    except Exception:
+        return None
 
 
 def _mac_key(value) -> str:
@@ -434,16 +492,14 @@ class MitmForwarder:
     def _maybe_hold_udp(self, pkt, direction: str) -> bool:
         if not self.udp_trickle_enabled:
             return False
+        ports = _udp_ports(pkt)
+        if ports is None:
+            return False
         try:
-            if not pkt.haslayer('UDP'):
-                return False
-            udp = pkt['UDP']
-            sport = int(udp.sport)
-            dport = int(udp.dport)
             raw = bytes(pkt)
         except Exception:
             return False
-        return self.offer_udp_trickle(direction, sport, dport, raw)
+        return self.offer_udp_trickle(direction, ports[0], ports[1], raw)
 
     def _flush_udp_trickle(self) -> None:
         with self._trickle_lock:
@@ -474,15 +530,19 @@ class MitmForwarder:
         self._trickle_thread.start()
 
     def _trickle_worker(self) -> None:
-        while self.running:
-            batch = self._trickle_take_due(int(time.monotonic() * 1000))
-            for raw in batch:
-                self._send_raw(raw)
-                self._fwd_count += 1
-            if not self.running:
-                break
-            self._trickle_event.wait(0.02)
-            self._trickle_event.clear()
+        _set_trickle_timer_resolution(True)
+        try:
+            while self.running:
+                batch = self._trickle_take_due(int(time.monotonic() * 1000))
+                for raw in batch:
+                    self._send_raw(raw)
+                    self._fwd_count += 1
+                if not self.running:
+                    break
+                self._trickle_event.wait(_TRICKLE_CLOCK_S)
+                self._trickle_event.clear()
+        finally:
+            _set_trickle_timer_resolution(False)
 
     def _delay_worker(self):
         while self.running:
@@ -644,6 +704,13 @@ class MitmForwarder:
                 if self._debug and self._drop_count <= 3:
                     print(f"[forwarder] DROPPING outbound: {src} -> {dst}")
                 return
+            pkt[Ether].src = self.my_mac
+            pkt[Ether].dst = self.router['mac']
+            self._fix_checksums(pkt)
+            # Queue owns this UDP port the way Clumzy does: take it off the
+            # path before percent-cut or loss can throw it away.
+            if self._maybe_hold_udp(pkt, 'out'):
+                return
             sz = self._packet_size_bytes(pkt)
             if not self._passes_ratio(self.pass_from_victim_pct, 'out', sz):
                 self._drop_count += 1
@@ -653,11 +720,6 @@ class MitmForwarder:
                 return
             if self.max_kbps_from_victim > 0 and not self._token_bucket_commit('out', sz):
                 self._drop_count += 1
-                return
-            pkt[Ether].src = self.my_mac
-            pkt[Ether].dst = self.router['mac']
-            self._fix_checksums(pkt)
-            if self._maybe_hold_udp(pkt, 'out'):
                 return
             dms = self._queued_delay_ms(self.delay_ms_from_victim, self.jitter_ms_from_victim)
             if dms > 0:
@@ -676,6 +738,11 @@ class MitmForwarder:
                 if self._debug and self._drop_count <= 3:
                     print(f"[forwarder] DROPPING inbound: {src} -> {dst}")
                 return
+            pkt[Ether].src = self.my_mac
+            pkt[Ether].dst = self.victim['mac']
+            self._fix_checksums(pkt)
+            if self._maybe_hold_udp(pkt, 'in'):
+                return
             sz = self._packet_size_bytes(pkt)
             if not self._passes_ratio(self.pass_to_victim_pct, 'in', sz):
                 self._drop_count += 1
@@ -685,11 +752,6 @@ class MitmForwarder:
                 return
             if self.max_kbps_to_victim > 0 and not self._token_bucket_commit('in', sz):
                 self._drop_count += 1
-                return
-            pkt[Ether].src = self.my_mac
-            pkt[Ether].dst = self.victim['mac']
-            self._fix_checksums(pkt)
-            if self._maybe_hold_udp(pkt, 'in'):
                 return
             dms = self._queued_delay_ms(self.delay_ms_to_victim, self.jitter_ms_to_victim)
             if dms > 0:

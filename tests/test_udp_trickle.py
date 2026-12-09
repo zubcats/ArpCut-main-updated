@@ -137,6 +137,31 @@ class TestUdpTrickleOnForwarder(unittest.TestCase):
         self.assertEqual(fw.udp_trickle_queued(), 1)
         self.assertEqual(len(sent), 2)
 
+    def test_raw_udp_header_is_held_like_clumzy(self) -> None:
+        """Clumzy reads the UDP header even when the packet is not a decoded UDP layer."""
+        import struct
+
+        from scapy.all import IP, Ether, Raw
+
+        fw = _forwarder()
+        fw.running = True
+        fw.victim = {'ip': '10.0.0.8', 'mac': 'aa:aa:aa:aa:aa:aa'}
+        fw.router = {'ip': '10.0.0.1', 'mac': 'bb:bb:bb:bb:bb:bb'}
+        fw.my_mac = 'cc:cc:cc:cc:cc:cc'
+        fw.pass_from_victim_pct = 0
+        sent: list = []
+        fw._send = sent.append
+        fw.configure_udp_trickle(
+            port=3074, inbound=True, outbound=True, packets=20, interval_ms=1000
+        )
+        header = struct.pack('!HHHH', 40000, 3074, 12, 0) + b'game'
+        pkt = Ether(src='aa:aa:aa:aa:aa:aa', dst='cc:cc:cc:cc:cc:cc') / IP(
+            src='10.0.0.8', dst='8.8.8.8', proto=17
+        ) / Raw(header)
+        fw._process_packet(pkt)
+        self.assertEqual(fw.udp_trickle_queued(), 1)
+        self.assertEqual(sent, [])
+
 
 class TestUdpTrickleKiller(unittest.TestCase):
     def test_live_forwarder_is_configured_without_restart(self) -> None:
