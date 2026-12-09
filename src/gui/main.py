@@ -1224,8 +1224,8 @@ class ZubCutApp(
         self.groupInlineReserve.setObjectName('groupInlineReserve')
         self.groupInlineReserve.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.groupInlineReserveLayout = QVBoxLayout(self.groupInlineReserve)
-        self.groupInlineReserveLayout.setContentsMargins(8, 4, 8, 4)
-        self.groupInlineReserveLayout.setSpacing(2)
+        self.groupInlineReserveLayout.setContentsMargins(8, 8, 8, 8)
+        self.groupInlineReserveLayout.setSpacing(4)
 
         self.udpTricklePortRow = QHBoxLayout()
         self.udpTricklePortRow.setSpacing(6)
@@ -1265,28 +1265,24 @@ class ZubCutApp(
         self.udpTricklePortRow.addStretch(1)
         self.groupInlineReserveLayout.addLayout(self.udpTricklePortRow)
 
+        self.groupInlineReserveLayout.addStretch(1)
         self.udpTrickleButtonRow = QHBoxLayout()
         self.udpTrickleButtonRow.setContentsMargins(0, 0, 0, 0)
         self.udpTrickleButtonRow.setSpacing(0)
-        self._udpTrickleBtnLeft = QWidget(self.groupInlineReserve)
-        self._udpTrickleBtnRight = QWidget(self.groupInlineReserve)
         self.btnUdpTrickle = QPushButton('UDP Trickle: OFF', self.groupInlineReserve)
         self.btnUdpTrickle.setObjectName('btnUdpTrickle')
         self.btnUdpTrickle.setAttribute(Qt.WA_StyledBackground, True)
         self.btnUdpTrickle.setAutoDefault(False)
         self.btnUdpTrickle.setDefault(False)
-        self.btnUdpTrickle.setFixedHeight(26)
+        self.btnUdpTrickle.setFixedHeight(32)
         self.btnUdpTrickle.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.btnUdpTrickle.setToolTip(
             'Lag one UDP port on Wi-Fi, both directions. Other ports keep moving. '
             'While it is on, the button shows how many packets are queued.'
         )
-        for _gap in (self._udpTrickleBtnLeft, self._udpTrickleBtnRight):
-            _gap.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Ignored)
-            _gap.setFixedSize(0, 1)
-        self.udpTrickleButtonRow.addWidget(self._udpTrickleBtnLeft)
+        self.udpTrickleButtonRow.addStretch(1)
         self.udpTrickleButtonRow.addWidget(self.btnUdpTrickle)
-        self.udpTrickleButtonRow.addWidget(self._udpTrickleBtnRight)
+        self.udpTrickleButtonRow.addStretch(1)
         self.groupInlineReserveLayout.addLayout(self.udpTrickleButtonRow)
         self.gridLayout.addWidget(self.groupInlineReserve, 7, 1, 1, 4)
         self._apply_saved_udp_trickle_controls()
@@ -1303,8 +1299,8 @@ class ZubCutApp(
         self.groupPercentCutInline.setObjectName('groupPercentCutInline')
         self.groupPercentCutInline.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.groupPercentCutInlineLayout = QVBoxLayout(self.groupPercentCutInline)
-        self.groupPercentCutInlineLayout.setContentsMargins(8, 4, 8, 4)
-        self.groupPercentCutInlineLayout.setSpacing(2)
+        self.groupPercentCutInlineLayout.setContentsMargins(8, 8, 8, 8)
+        self.groupPercentCutInlineLayout.setSpacing(4)
 
         self.percentCutRow = QHBoxLayout()
         self.percentCutRow.setSpacing(8)
@@ -1326,6 +1322,7 @@ class ZubCutApp(
         self.spinPercentCutMain.setSuffix('%')
         self.percentCutRow.addWidget(self.spinPercentCutMain)
         self.groupPercentCutInlineLayout.addLayout(self.percentCutRow)
+        self.groupPercentCutInlineLayout.addStretch(1)
 
         # Same minimum width for all inline timing / percent spinboxes (short "%" values shrink the Cut % box otherwise).
         _inline_spin_min_w = 140
@@ -1342,7 +1339,7 @@ class ZubCutApp(
         self.btnPercentCut.setAttribute(Qt.WA_StyledBackground, True)
         self.btnPercentCut.setAutoDefault(False)
         self.btnPercentCut.setDefault(False)
-        self.btnPercentCut.setFixedHeight(26)
+        self.btnPercentCut.setFixedHeight(32)
         self.btnPercentCut.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
         self.btnPercentCut.setToolTip(
             'Percent Cut — drops that much of the victim traffic (1% cut ≈ 99% still passes). '
@@ -1351,14 +1348,9 @@ class ZubCutApp(
         self.percentCutButtonRow = QHBoxLayout()
         self.percentCutButtonRow.setContentsMargins(0, 0, 0, 0)
         self.percentCutButtonRow.setSpacing(0)
-        self._percentCutBtnLeft = QWidget(self.groupPercentCutInline)
-        self._percentCutBtnRight = QWidget(self.groupPercentCutInline)
-        for _gap in (self._percentCutBtnLeft, self._percentCutBtnRight):
-            _gap.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Ignored)
-            _gap.setFixedSize(0, 1)
-        self.percentCutButtonRow.addWidget(self._percentCutBtnLeft)
+        self.percentCutButtonRow.addStretch(1)
         self.percentCutButtonRow.addWidget(self.btnPercentCut)
-        self.percentCutButtonRow.addWidget(self._percentCutBtnRight)
+        self.percentCutButtonRow.addStretch(1)
         self.groupPercentCutInlineLayout.addLayout(self.percentCutButtonRow)
         self.gridLayout.addWidget(self.groupPercentCutInline, 7, 5, 1, 4)
         self.btnPercentCut.pressed.connect(lambda: self.togglePercentCut('mouse_pressed'))
@@ -1860,11 +1852,40 @@ class ZubCutApp(
             else:
                 hh.setSectionResizeMode(c, QHeaderView.Stretch)
 
-    def _sync_lower_flow_chrome(self) -> None:
-        """Keep Trickle and Percent Cut the same height as Lag and Dupe.
+    def _device_table_height_for_rows(self, rows: int = 5) -> int:
+        table = self.tableScan
+        header = max(24, table.horizontalHeader().height(), table.horizontalHeader().sizeHint().height())
+        row = max(28, table.verticalHeader().defaultSectionSize())
+        return header + row * rows + table.frameWidth() * 2 + 2
 
-        Their buttons sit slightly inside the Lag Switch and Dupe buttons,
-        centered on them, and follow those buttons when the window resizes.
+    def _grow_window_for_device_table(self) -> None:
+        """Keep five device rows visible by growing the window, not by shrinking controls."""
+        if not hasattr(self, 'tableScan') or getattr(self, '_device_table_window_ready', False):
+            return
+        if self.centralwidget.height() < 100:
+            return
+        need = self._device_table_height_for_rows(5)
+        if self.tableScan.minimumHeight() != need:
+            self.tableScan.setMinimumHeight(need)
+        layout = self.centralwidget.layout()
+        if layout is None:
+            return
+        layout.activate()
+        frame = self.height() - self.centralwidget.height()
+        if frame < 0 or frame > 80:
+            frame = 0
+        target = max(560, layout.minimumSize().height() + frame)
+        self._device_table_window_ready = True
+        if self.minimumHeight() < target:
+            self.setMinimumHeight(target)
+        if self.height() < target:
+            self.resize(max(self.width(), self.minimumWidth()), target)
+
+    def _sync_lower_flow_chrome(self) -> None:
+        """Match Trickle and Percent Cut to the Lag and Dupe boxes.
+
+        Lag and Dupe keep their own size. The lower buttons stay at the bottom
+        of their boxes and are centered left-to-right.
         """
         if not hasattr(self, 'groupLagInline') or not hasattr(self, 'btnUdpTrickle'):
             return
@@ -1878,59 +1899,25 @@ class ZubCutApp(
             return
         self._syncing_lower_flow = True
         try:
-            pairs = (
-                (self.groupInlineReserve, self.btnUdpTrickle),
-                (self.groupPercentCutInline, self.btnPercentCut),
-            )
-            rooms = []
-            for box, btn in pairs:
-                chrome = box.minimumSizeHint().height() - max(1, btn.height())
-                rooms.append(target - chrome)
-            room = max(22, min(rooms))
-            for _box, btn in pairs:
-                if btn.height() != room:
-                    btn.setFixedHeight(room)
-            for box, _btn in pairs:
-                if box.height() != target or box.maximumHeight() != target:
+            for box in (self.groupInlineReserve, self.groupPercentCutInline):
+                if box.minimumHeight() != target or box.maximumHeight() != target:
                     box.setFixedHeight(target)
-            self._center_flow_button(
-                self.btnLagSwitch,
-                self.btnUdpTrickle,
-                self._udpTrickleBtnLeft,
-                self._udpTrickleBtnRight,
-                self.groupInlineReserve,
-            )
-            self._center_flow_button(
-                self.btnDupe,
-                self.btnPercentCut,
-                self._percentCutBtnLeft,
-                self._percentCutBtnRight,
-                self.groupPercentCutInline,
-            )
+            self._center_flow_button(self.btnUdpTrickle, self.groupInlineReserve)
+            self._center_flow_button(self.btnPercentCut, self.groupPercentCutInline)
+            self._grow_window_for_device_table()
         finally:
             self._syncing_lower_flow = False
 
-    def _center_flow_button(self, anchor, button, left_gap, right_gap, box) -> None:
-        if anchor.width() < 40 or box.width() < 40:
+    def _center_flow_button(self, button, box) -> None:
+        if box.width() < 40:
             return
-        width = max(96, int(anchor.width() * 0.92))
-        contents = box.contentsRect()
         margins = box.layout().contentsMargins()
-        inner_left = contents.left() + margins.left()
-        inner_width = max(0, contents.width() - margins.left() - margins.right())
-        if inner_width < 40:
+        inner = max(0, box.contentsRect().width() - margins.left() - margins.right())
+        if inner < 40:
             return
-        width = min(width, inner_width)
-        center = box.mapFromGlobal(anchor.mapToGlobal(anchor.rect().center()))
-        left = int(center.x() - width / 2) - inner_left
-        left = max(0, min(left, inner_width - width))
-        right = max(0, inner_width - left - width)
+        width = min(inner, max(160, int(inner * 0.72)))
         if button.width() != width:
             button.setFixedWidth(width)
-        if left_gap.width() != left:
-            left_gap.setFixedSize(left, 1)
-        if right_gap.width() != right:
-            right_gap.setFixedSize(right, 1)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
