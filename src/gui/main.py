@@ -855,6 +855,10 @@ class ZubCutApp(
         self._shortcut_pctcut_global.setContext(Qt.ApplicationShortcut)
         self._shortcut_pctcut_global.setAutoRepeat(False)
         self._shortcut_pctcut_global.activated.connect(self._shortcut_global_pctcut)
+        self._shortcut_trickle_global = QShortcut(QKeySequence(Qt.Key_T), self)
+        self._shortcut_trickle_global.setContext(Qt.ApplicationShortcut)
+        self._shortcut_trickle_global.setAutoRepeat(False)
+        self._shortcut_trickle_global.activated.connect(self._shortcut_global_trickle)
 
         # Main Props
         self.scanner = Scanner()
@@ -2820,6 +2824,7 @@ class ZubCutApp(
         k_lag = keyseq_from_setting(s.get('key_lag'), Qt.Key_M)
         k_dupe = keyseq_from_setting(s.get('key_dupe'), Qt.Key_P)
         k_pct = keyseq_from_setting(s.get('key_pctcut'), Qt.Key_K)
+        k_trickle = keyseq_from_setting(s.get('key_trickle'), Qt.Key_T)
         self._shortcut_kill_l.setKey(k_kill)
         self._shortcut_kill_l.setAutoRepeat(False)
         self._shortcut_lag_global.setKey(k_lag)
@@ -2828,14 +2833,18 @@ class ZubCutApp(
         self._shortcut_dupe_global.setAutoRepeat(False)
         self._shortcut_pctcut_global.setKey(k_pct)
         self._shortcut_pctcut_global.setAutoRepeat(False)
+        self._shortcut_trickle_global.setKey(k_trickle)
+        self._shortcut_trickle_global.setAutoRepeat(False)
         nk = k_kill.toString(QKeySequence.NativeText)
         nl = k_lag.toString(QKeySequence.NativeText)
         np = k_dupe.toString(QKeySequence.NativeText)
         nk_pct = k_pct.toString(QKeySequence.NativeText)
+        nk_trickle = k_trickle.toString(QKeySequence.NativeText)
         self._shortcut_label_kill = nk or 'L'
         self._shortcut_label_lag = nl or 'M'
         self._shortcut_label_dupe = np or 'P'
         self._shortcut_label_pctcut = nk_pct or 'K'
+        self._shortcut_label_trickle = nk_trickle or 'T'
         self._btn_kill_tooltip_static = (
             'Kill toggle — Turn blocking on or off for the selected device. '
             'Shortcut: %s (only while the main ZubCut window is the active window).' % nk
@@ -2853,6 +2862,11 @@ class ZubCutApp(
         self.btnPercentCut.setToolTip(
             'Percent Cut toggle — percentage-based cut on selected device. '
             'Shortcut: %s (main app window in foreground).' % nk_pct
+        )
+        self.btnUdpTrickle.setToolTip(
+            'UDP Trickle — lag one UDP port on Wi-Fi, both directions. '
+            'While it is on, the button shows how many packets are queued. Shortcut: %s.'
+            % nk_trickle
         )
         self._updateKillButtonState()
         self._updateLagSwitchButtonState()

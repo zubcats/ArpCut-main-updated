@@ -223,6 +223,9 @@ class TestUdpTrickleUi(unittest.TestCase):
         self.assertNotIn('_ics_lag_gate', trickle)
         self.assertIn('not the hotspot', trickle)
         self.assertIn('apply_udp_trickle', trickle)
+        self.assertIn('def _shortcut_global_trickle', trickle)
+        self.assertIn("QShortcut(QKeySequence(Qt.Key_T)", main)
+        self.assertIn("'key_trickle'", main)
         self.assertIn('self.killer.unkill(victim)', trickle)
         self.assertIn('heal_local_gateway_neighbor_async', trickle)
         stop = trickle[trickle.index('def stopUdpTrickle'):]

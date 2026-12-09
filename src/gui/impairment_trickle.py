@@ -12,6 +12,16 @@ from gui.impairment_shared import (
 
 
 class ImpairmentTrickleMixin:
+    def _shortcut_global_trickle(self):
+        if not self._app_window_is_foreground():
+            return
+        from PyQt5.QtWidgets import QApplication
+        from gui.impairment_shared import _focus_widget_absorbs_letter_key
+
+        if _focus_widget_absorbs_letter_key(QApplication.focusWidget()):
+            return
+        self.toggleUdpTrickle('shortcut_key')
+
     def _udp_trickle_saved_int(self, key: str, default: int, lo: int, hi: int) -> int:
         try:
             value = int(get_settings(key, default))

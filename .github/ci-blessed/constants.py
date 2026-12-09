@@ -161,7 +161,7 @@ HKEY_AUTOSTART_PATH = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run'
 SETTINGS_KEYS = [
     'count', 'autostart', 'minimized', 'remember', 'killed', 'autoupdate', 'threads', 'iface', 'iface_before_clumsy', 'nicknames',
     'nickname_last_ip',
-    'key_kill', 'key_lag', 'key_dupe', 'key_pctcut',
+    'key_kill', 'key_lag', 'key_dupe', 'key_pctcut', 'key_trickle',
     'show_scan_mac_column', 'show_scan_vendor_column',
     'traffic_percent',
     'clumsy_mode',
@@ -247,6 +247,7 @@ SETTINGS_VALS = [
     'M',
     'P',
     'K',
+    'T',
     False,
     False,
     50,

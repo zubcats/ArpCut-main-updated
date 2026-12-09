@@ -200,6 +200,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         _apply_wheel_safe_combo(self.comboInterface)
         self._fix_network_interface_combo()
         self._install_percent_keybind_row()
+        self._install_trickle_keybind_row()
         self._install_clumsy_controls()
         if _normalized_update_channel_setting() in ('main', 'experimental'):
             self.btnLicenseSignIn = QPushButton('Sign in or change license…', self.centralwidget)
@@ -268,7 +269,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self.gridLayout_3.addWidget(self.btnClumsyInstall, 2, 2, 1, 2)
         self.gridLayout_3.addWidget(self.lblClumsyPath, 3, 0, 1, 4)
         self._relayout_misc_group()
-        self.groupBox_keys.setMinimumHeight(140)
+        self.groupBox_keys.setMinimumHeight(176)
         self._clumsy_toggle_guard = False
         self.chkClumsy.stateChanged.connect(self._on_clumsy_checkbox_changed)
         self.btnClumsyInstall.clicked.connect(self._on_clumsy_install_clicked)
@@ -431,7 +432,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         if not getattr(self, '_settings_scroll_installed', False):
             self._install_settings_scroll_shell()
         self._relayout_misc_group()
-        self.groupBox_keys.setMinimumHeight(140)
+        self.groupBox_keys.setMinimumHeight(176)
         min_w = 430
         # Content hint includes footer; cap so short / scaled displays keep Update on-screen.
         content_h = max(620, int(self.sizeHint().height()))
@@ -604,6 +605,12 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self.keySeqPctCut.setObjectName('keySeqPctCut')
         self.formLayout_keys.addRow(self.labelKeyPctCut, self.keySeqPctCut)
 
+    def _install_trickle_keybind_row(self):
+        self.labelKeyTrickle = QLabel('UDP Trickle toggle (main window)', self.groupBox_keys)
+        self.keySeqTrickle = QKeySequenceEdit(self.groupBox_keys)
+        self.keySeqTrickle.setObjectName('keySeqTrickle')
+        self.formLayout_keys.addRow(self.labelKeyTrickle, self.keySeqTrickle)
+
     def _on_license_sign_in(self):
         from gui.license_signin import run_license_signin
         from tools.license_offline import load_and_validate_installed_license
@@ -671,7 +678,8 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         k_lag = _portable_key(self.keySeqLag)
         k_dupe = _portable_key(self.keySeqDupe)
         k_pct = _portable_key(self.keySeqPctCut)
-        if not k_kill or not k_lag or not k_dupe or not k_pct:
+        k_trickle = _portable_key(self.keySeqTrickle)
+        if not k_kill or not k_lag or not k_dupe or not k_pct or not k_trickle:
             MsgType.WARN(
                 self,
                 'Keyboard shortcuts',
@@ -679,11 +687,11 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 Buttons.OK,
             )
             return
-        if len({k_kill, k_lag, k_dupe, k_pct}) < 4:
+        if len({k_kill, k_lag, k_dupe, k_pct, k_trickle}) < 5:
             MsgType.WARN(
                 self,
                 'Keyboard shortcuts',
-                'Kill, Lag Switch, Dupe, and Percent Cut shortcuts must all be different.',
+                'Kill, Lag Switch, Dupe, Percent Cut, and UDP Trickle shortcuts must all be different.',
                 Buttons.OK,
             )
             return
@@ -742,6 +750,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 'key_lag': k_lag,
                 'key_dupe': k_dupe,
                 'key_pctcut': k_pct,
+                'key_trickle': k_trickle,
                 'show_scan_mac_column': show_mac,
                 'show_scan_vendor_column': show_ven,
                 'traffic_percent': traffic_pct,
@@ -939,6 +948,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self.keySeqLag.setKeySequence(keyseq_from_setting(s.get('key_lag'), Qt.Key_M))
         self.keySeqDupe.setKeySequence(keyseq_from_setting(s.get('key_dupe'), Qt.Key_P))
         self.keySeqPctCut.setKeySequence(keyseq_from_setting(s.get('key_pctcut'), Qt.Key_K))
+        self.keySeqTrickle.setKeySequence(keyseq_from_setting(s.get('key_trickle'), Qt.Key_T))
 
         try:
             clumsy_mode = bool(s.get('clumsy_mode', False))
@@ -961,13 +971,15 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
             self.labelKeyLag,
             self.labelKeyDupe,
             self.labelKeyPctCut,
+            self.labelKeyTrickle,
             self.keySeqKill,
             self.keySeqLag,
             self.keySeqDupe,
             self.keySeqPctCut,
+            self.keySeqTrickle,
         ):
             w.setFont(f)
-        for ks in (self.keySeqKill, self.keySeqLag, self.keySeqDupe, self.keySeqPctCut):
+        for ks in (self.keySeqKill, self.keySeqLag, self.keySeqDupe, self.keySeqPctCut, self.keySeqTrickle):
             for le in ks.findChildren(QLineEdit):
                 le.setFont(f)
     
