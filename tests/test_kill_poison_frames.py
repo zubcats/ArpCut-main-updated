@@ -97,6 +97,9 @@ class TestKillRestoreFrames(unittest.TestCase):
         k._op_seq = {}
         k._socket = None
         k._socket_lock = threading.RLock()
+        # 0 = unknown. A CI machine whose adapter is really named Ethernet
+        # must not take the Livebox path unless a test sets IfType 6.
+        k._iftype = 0
         return k
 
     def test_restore_frames_use_honest_hwsrc_not_pc_mac(self) -> None:
@@ -303,6 +306,146 @@ class TestKillRestoreFrames(unittest.TestCase):
 
     def test_ethernet_poison_broadcasts_are_victim_targeted(self) -> None:
         self._assert_victim_targeted_poison_broadcast(wifi=False)
+
+    def test_iftype6_drops_gateway_broadcast_and_keeps_unicast(self) -> None:
+        from scapy.all import ARP, Ether
+
+        k = self._killer(wifi=False)
+        k._iftype = 6
+        victim = {'ip': '192.168.1.248', 'mac': '00:e4:21:44:ed:0c'}
+        frames = k._poison_frames(victim)
+        self.assertTrue(frames)
+        self.assertFalse(
+            any(str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff' for f in frames)
+        )
+        to_ps5 = [f for f in frames if str(f[Ether].dst).lower() == '00:e4:21:44:ed:0c']
+        to_router = [f for f in frames if str(f[Ether].dst).lower() == '74:24:9f:3a:a3:75']
+        self.assertGreaterEqual(len(to_ps5), 2)
+        self.assertGreaterEqual(len(to_router), 2)
+        for f in to_ps5:
+            self.assertEqual(str(f[ARP].psrc), '192.168.1.1')
+            self.assertEqual(str(f[ARP].hwsrc).lower(), 'aa:aa:aa:aa:aa:aa')
+        for f in to_router:
+            self.assertEqual(str(f[ARP].psrc), '192.168.1.248')
+            self.assertEqual(str(f[ARP].hwsrc).lower(), 'aa:aa:aa:aa:aa:aa')
+
+    def test_iftype71_named_ethernet_still_broadcasts(self) -> None:
+        from scapy.all import Ether
+
+        k = self._killer(wifi=False)
+        k._iftype = 71
+        self.assertFalse(k._wired_lan_pc())
+        victim = {'ip': '192.168.1.248', 'mac': '00:e4:21:44:ed:0c'}
+        frames = k._poison_frames(victim)
+        self.assertEqual(
+            sum(1 for f in frames if str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff'),
+            2,
+        )
+
+    def test_wifi_and_vethernet_keep_broadcasts_when_iftype_is_6(self) -> None:
+        from scapy.all import Ether
+
+        wifi = self._killer(wifi=True)
+        wifi._iftype = 6
+        self.assertFalse(wifi._wired_lan_pc())
+        victim = {'ip': '192.168.1.248', 'mac': '00:e4:21:44:ed:0c'}
+        frames = wifi._poison_frames(victim)
+        self.assertEqual(
+            sum(1 for f in frames if str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff'),
+            2,
+        )
+        virtual = self._killer(wifi=False)
+        virtual.iface = _face(
+            'vEthernet (Default Switch)',
+            r'\Device\NPF_{VETHERNET}',
+            '172.26.224.1',
+            'aa:aa:aa:aa:aa:aa',
+        )
+        virtual._iftype = 6
+        self.assertFalse(virtual._wired_lan_pc())
+        frames = virtual._poison_frames(victim)
+        self.assertEqual(
+            sum(1 for f in frames if str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff'),
+            2,
+        )
+
+    def test_wired_followup_waits_and_ignores_our_own_mac(self) -> None:
+        from scapy.all import ARP
+
+        k = self._killer(wifi=False)
+        k._iftype = 6
+        our = 'aa:aa:aa:aa:aa:aa'
+        victim_ip = '192.168.1.248'
+        router_ip = '192.168.1.1'
+        self.assertTrue(
+            k._wired_arp_needs_followup(
+                ARP(op=1, psrc=victim_ip, hwsrc='00:e4:21:44:ed:0c', pdst=router_ip),
+                victim_ip,
+                router_ip,
+                our,
+            )
+        )
+        self.assertTrue(
+            k._wired_arp_needs_followup(
+                ARP(op=1, psrc=router_ip, hwsrc='74:24:9f:3a:a3:75', pdst=victim_ip),
+                victim_ip,
+                router_ip,
+                our,
+            )
+        )
+        self.assertTrue(
+            k._wired_arp_needs_followup(
+                ARP(op=2, psrc=router_ip, hwsrc='74:24:9f:3a:a3:75', pdst=victim_ip),
+                victim_ip,
+                router_ip,
+                our,
+            )
+        )
+        self.assertFalse(
+            k._wired_arp_needs_followup(
+                ARP(op=1, psrc=victim_ip, hwsrc=our, pdst=router_ip),
+                victim_ip,
+                router_ip,
+                our,
+            )
+        )
+        victim = {'ip': victim_ip, 'mac': '00:e4:21:44:ed:0c'}
+        k.killed = {victim['mac']: victim}
+        k._op_seq = {victim['mac']: 3}
+        sent = []
+        k._send_packet = sent.append  # type: ignore[method-assign]
+        with mock.patch('networking.killer.threading.Timer') as timer, mock.patch(
+            'networking.killer.monotonic', side_effect=[10.0, 10.01]
+        ):
+            k._schedule_wired_followup(victim, victim['mac'], 3)
+            k._schedule_wired_followup(victim, victim['mac'], 3)
+            self.assertEqual(
+                [call.args[0] for call in timer.call_args_list],
+                [0.03, 0.08, 0.16],
+            )
+        self.assertEqual(sent, [])
+        k._send_wired_followup(victim, victim['mac'], 3)
+        self.assertTrue(sent)
+        from scapy.all import Ether
+
+        self.assertFalse(
+            any(str(f[Ether].dst).lower() == 'ff:ff:ff:ff:ff:ff' for f in sent)
+        )
+
+    def test_wifi_steady_poison_stays_at_least_one_second(self) -> None:
+        path = os.path.join(_SRC, 'networking', 'killer.py')
+        with open(path, encoding='utf-8') as f:
+            src = f.read()
+        worker = src[src.index('def _kill_arp_worker'): src.index('def unkill(')]
+        wired_at = worker.index('if self._wired_lan_pc():')
+        self.assertIn('total_wait = 0.2', worker[wired_at:wired_at + 120])
+        self.assertIn('total_wait = max(1.0, float(wait_after))', worker)
+        kill = src[src.index('def kill('): src.index('def _apply_traffic_cut_sync')]
+        contest = src[src.index('def _contest_router_arp'): src.index('def _poison_frames')]
+        self.assertIn('if not ics_mode and self._wired_lan_pc():', kill)
+        on = contest[contest.index('def _on'):]
+        self.assertNotIn('_send_packet', on)
+        self.assertLess(contest.index('router_ip = '), contest.index('def _on'))
 
     def test_lan_unkill_flips_to_pass_through(self) -> None:
         k = self._killer(wifi=True)

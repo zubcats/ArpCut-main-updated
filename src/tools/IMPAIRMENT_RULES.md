@@ -13,12 +13,22 @@ changing `main.py`, `ics_windivert_shaper.py`, or `clumsy_inline.py`.
   only showed a cut while those copies existed. The operator PC staying
   online is not a reason to remove them.
 - **Right:** Unicast request+reply to victim MAC and router MAC, plus
-  victim-targeted broadcast copies on every NIC. Wi‑Fi isolation drops
-  STA unicast. A wired gateway that answers its own IP (Orange Livebox)
-  puts the real MAC back over unicast, so the PS5 never stays on this PC
-  and Kill stays a kick with no red chain. Do not gate those copies on
-  Wi‑Fi. Do not broadcast ``psrc=victim_ip`` with ``hwsrc`` = this PC
-  (that GARP re-poisons the router).
+  victim-targeted broadcast copies on every NIC that is not confirmed
+  802.3. Wi‑Fi isolation drops STA unicast. Do not gate those copies on
+  the word "ethernet", on a Wi‑Fi flag, or on a failed IfType lookup.
+  Unknown IfType keeps the broadcasts. Do not broadcast
+  ``psrc=victim_ip`` with ``hwsrc`` = this PC (that GARP re-poisons the
+  router).
+- **Orange Livebox, PC and PS5 both cabled:** only when Windows IfType is
+  6 and the friendly name is not Wi‑Fi, hotspot, Bluetooth, vEthernet, or
+  "local area connection" / "connexion au réseau local". Omit the two
+  gateway-impersonation broadcasts. Keep unicast to the PS5 and the
+  router. Repeat that unicast about every 200 ms. When a broadcast who-has
+  for the gateway or the PS5 is seen (or the Livebox replies with its real
+  MAC), send unicast request and reply both ways at 30, 80, and 160 ms.
+  Do not send inside the sniffer callback. Ignore frames whose ``hwsrc``
+  is this PC. An immediate reply loses to the Livebox. If IfType is not
+  6, keep today's broadcasts and the 1 second Wi‑Fi floor.
 - **Mesh Wi‑Fi PC + ethernet PS5 (Starlink router v3 / mesh node v2):**
   PC is on the mesh Wi‑Fi hop; PS5 is ethernet on the Starlink. Poison
   works because it is a broadcast whose Ethernet source and ``hwsrc`` are
