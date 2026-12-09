@@ -1958,6 +1958,10 @@ class ZubCutApp(
                 self._updateLagSwitchButtonState()
             elif btn is self.btnDupe:
                 self._updateDupeButtonState()
+            elif btn is self.btnPercentCut:
+                self._updatePercentCutButtonState()
+            elif btn is self.btnUdpTrickle:
+                self._updateUdpTrickleButtonState()
             else:
                 btn.setStyleSheet(self.BUTTON_NORMAL_STYLE)
         except RuntimeError:

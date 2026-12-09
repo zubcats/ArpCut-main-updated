@@ -1582,7 +1582,14 @@ class Killer:
             self._udp_trickle_by_mac = {}
         self._udp_trickle_by_mac[mac] = spec
         fw = (self.forwarders or {}).get(mac)
-        if fw is not None and getattr(fw, 'running', False):
+        # A running forwarder after Kill/Lag/Dupe OFF is only the restore relay.
+        # Configuring it does not poison, so the console never sends frames here
+        # and the queue stays at 0. Re-arm unless this MAC is actually in killed.
+        if (
+            fw is not None
+            and getattr(fw, 'running', False)
+            and mac in (self.killed or {})
+        ):
             fw.configure_udp_trickle(**spec)
             return True
         if mac not in self.killed:

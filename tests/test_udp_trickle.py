@@ -145,7 +145,7 @@ class TestUdpTrickleKiller(unittest.TestCase):
 
         killer = Killer.__new__(Killer)
         killer.forwarders = {}
-        killer.killed = {}
+        killer.killed = {'aa': {'mac': 'aa', 'ip': '10.0.0.8'}}
         killer._udp_trickle_by_mac = {}
         fw = MitmForwarder()
         fw.running = True
@@ -169,6 +169,41 @@ class TestUdpTrickleKiller(unittest.TestCase):
         self.assertFalse(fw.udp_trickle_outbound)
         self.assertEqual(fw.udp_trickle_packets, 4)
         self.assertEqual(fw.udp_trickle_interval_ms, 250)
+
+    def test_idle_restore_forwarder_rearms_poison(self) -> None:
+        from networking.forwarder import MitmForwarder
+        from networking.killer import Killer
+
+        killer = Killer.__new__(Killer)
+        killer.forwarders = {}
+        killer.killed = {}
+        killer._udp_trickle_by_mac = {}
+        fw = MitmForwarder()
+        fw.running = True
+        fw._trickle_thread_disabled = True
+        killer.forwarders['aa'] = fw
+        calls: list[str] = []
+
+        def _kill(victim, *args, **kwargs):
+            del args, kwargs
+            calls.append('kill')
+            killer.killed[victim['mac']] = victim
+
+        killer.kill = _kill
+        killer.apply_percent_cut = lambda *args, **kwargs: calls.append('cut') or True
+        ok = killer.apply_udp_trickle(
+            {'mac': 'aa', 'ip': '10.0.0.8'},
+            port=3074,
+            inbound=True,
+            outbound=True,
+            packets=20,
+            interval_ms=1000,
+        )
+        self.assertTrue(ok)
+        self.assertEqual(calls, ['kill', 'cut'])
+        self.assertTrue(fw.udp_trickle_enabled)
+        self.assertEqual(fw.udp_trickle_port, 3074)
+        self.assertEqual(fw.udp_trickle_queued(), 0)
 
     def test_replaced_forwarder_keeps_the_trickle(self) -> None:
         from networking.forwarder import MitmForwarder
@@ -228,6 +263,12 @@ class TestUdpTrickleUi(unittest.TestCase):
         self.assertIn('def _shortcut_global_trickle', trickle)
         self.assertIn("QShortcut(QKeySequence(Qt.Key_T)", main)
         self.assertIn("'key_trickle'", main)
+        restore = main[main.index('def _restore_chrome_button_surface'):main.index('def closeEvent')]
+        self.assertIn('self._updateUdpTrickleButtonState()', restore)
+        self.assertLess(
+            restore.index('btn is self.btnUdpTrickle'),
+            restore.index('btn.setStyleSheet(self.BUTTON_NORMAL_STYLE)'),
+        )
         self.assertIn('self.killer.unkill(victim)', trickle)
         self.assertIn('heal_local_gateway_neighbor_async', trickle)
         stop = trickle[trickle.index('def stopUdpTrickle'):]
