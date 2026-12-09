@@ -80,6 +80,8 @@ class TestIpForwardingMitm(unittest.TestCase):
             mock.patch.object(Killer, '_kill_arp_worker'),
             mock.patch.object(Killer, '_apply_traffic_cut_sync', return_value=False),
             mock.patch.object(Killer, '_reinforce_full_cut_async'),
+            mock.patch.object(Killer, '_remember_restore_router'),
+            mock.patch.object(Killer, '_pin_local_gateway_neighbor_async'),
             mock.patch('networking.killer.disable_ip_forwarding') as disable,
         ):
             Killer.kill(k, victim, wait_after=0, traffic_cut=True, ics_mode=False)

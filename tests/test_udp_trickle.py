@@ -280,6 +280,17 @@ class TestLocalGatewayHeal(unittest.TestCase):
             self.assertFalse(killer.heal_local_gateway_neighbor())
         run.assert_not_called()
 
+    def test_pin_refuses_a_mac_windows_did_not_learn(self) -> None:
+        from unittest import mock
+        from networking import killer as killer_mod
+
+        killer = self._killer()
+        killer.router = {'ip': '192.168.1.1', 'mac': '11:22:33:44:55:66'}
+        killer._restore_router = {}
+        with mock.patch.object(killer_mod, 'run_command') as run:
+            killer._pin_local_gateway_neighbor_async()
+        run.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

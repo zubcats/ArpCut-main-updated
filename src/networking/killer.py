@@ -801,20 +801,57 @@ class Killer:
                 return
             self.router['mac'] = mac
 
+    def _dynamic_neighbor_mac(self, ip: str) -> str:
+        """MAC from a dynamic ARP row. Static rows are ignored so a test cannot confirm a fake."""
+        ip = str(ip or '').strip()
+        if not ip:
+            return ''
+        iface_ip = str(getattr(self.iface, 'ip', None) or '').strip()
+        cmd = ['arp', '-a', ip]
+        if iface_ip and iface_ip not in ('127.0.0.1', '0.0.0.0'):
+            cmd.extend(['-N', iface_ip])
+        try:
+            proc = run_command(cmd, shell=False, timeout=3)
+            text = str(getattr(proc, 'stdout', None) or '')
+        except Exception:
+            return ''
+        for line in text.splitlines():
+            parts = line.split()
+            if len(parts) < 3 or parts[0] != ip:
+                continue
+            if parts[2].lower() == 'static':
+                return ''
+            mac = good_mac(parts[1].replace('-', ':'))
+            if mac_address_is_usable(mac):
+                return mac
+        return ''
+
     def _remember_restore_router(self) -> None:
-        """Keep the real gateway MAC from Kill ON for later honest restore."""
+        """Keep the real gateway MAC from Kill ON for later honest restore.
+
+        The MAC has to be one Windows learned dynamically. A hand-filled router
+        dict must not become a static neighbor on the live adapter.
+        """
         ip = str((self.router or {}).get('ip') or '').strip()
         mac = good_mac((self.router or {}).get('mac') or '')
         mine = good_mac(getattr(self.iface, 'mac', None) or '')
-        if ip and mac_address_is_usable(mac) and mac != mine:
-            self._restore_router = {'ip': ip, 'mac': mac}
+        if not (ip and mac_address_is_usable(mac) and mac != mine):
+            return
+        if self._dynamic_neighbor_mac(ip) != mac:
+            return
+        self._restore_router = {'ip': ip, 'mac': mac, 'verified': True}
 
     def _pin_local_gateway_neighbor_async(self) -> None:
         """Reinstall this PC's real gateway neighbor so broadcast/reflected poison cannot black-hole us."""
         if not sys.platform.startswith('win'):
             return
-        ip, mac = self._restore_router_endpoint()
-        if not ip or not mac_address_is_usable(mac):
+        snap = getattr(self, '_restore_router', None) or {}
+        if not isinstance(snap, dict) or not snap.get('verified'):
+            return
+        ip = str(snap.get('ip') or '').strip()
+        mac = good_mac(snap.get('mac') or '')
+        mine = good_mac(getattr(self.iface, 'mac', None) or '')
+        if not ip or not mac_address_is_usable(mac) or mac == mine:
             return
         iface_name = str(getattr(self.iface, 'name', '') or '').strip()
         if not iface_name or iface_name == 'NULL':
