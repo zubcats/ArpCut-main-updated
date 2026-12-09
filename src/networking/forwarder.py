@@ -75,8 +75,8 @@ class MitmForwarder:
         self.udp_trickle_port = 0
         self.udp_trickle_inbound = True
         self.udp_trickle_outbound = True
-        self.udp_trickle_packets = 1
-        self.udp_trickle_interval_ms = 100
+        self.udp_trickle_packets = 20
+        self.udp_trickle_interval_ms = 1000
         self._trickle_q: deque[bytes] = deque()
         self._trickle_lock = threading.Lock()
         self._trickle_last_ms = 0

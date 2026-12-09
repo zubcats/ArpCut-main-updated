@@ -1249,7 +1249,7 @@ class ZubCutApp(
         self.spinUdpTricklePackets = QSpinBox(self.groupInlineReserve)
         self.spinUdpTricklePackets.setObjectName('spinUdpTricklePackets')
         self.spinUdpTricklePackets.setRange(0, 9999)
-        self.spinUdpTricklePackets.setValue(1)
+        self.spinUdpTricklePackets.setValue(20)
         self.spinUdpTricklePackets.setMinimumWidth(64)
         self.spinUdpTricklePackets.setToolTip(
             'How many packets this queue lets through each interval.'
@@ -1261,7 +1261,7 @@ class ZubCutApp(
         self.spinUdpTrickleInterval = QSpinBox(self.groupInlineReserve)
         self.spinUdpTrickleInterval.setObjectName('spinUdpTrickleInterval')
         self.spinUdpTrickleInterval.setRange(1, 60000)
-        self.spinUdpTrickleInterval.setValue(100)
+        self.spinUdpTrickleInterval.setValue(1000)
         self.spinUdpTrickleInterval.setSuffix(' ms')
         self.spinUdpTrickleInterval.setMinimumWidth(88)
         self.spinUdpTrickleInterval.setToolTip('How often this queue releases its packets.')

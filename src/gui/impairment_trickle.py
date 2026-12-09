@@ -31,8 +31,8 @@ class ImpairmentTrickleMixin:
 
     def _apply_saved_udp_trickle_controls(self) -> None:
         port = self._udp_trickle_saved_int('udp_trickle_port', 0, 0, 65535)
-        packets = self._udp_trickle_saved_int('udp_trickle_packets', 1, 0, 9999)
-        interval = self._udp_trickle_saved_int('udp_trickle_interval', 100, 1, 60000)
+        packets = self._udp_trickle_saved_int('udp_trickle_packets', 20, 0, 9999)
+        interval = self._udp_trickle_saved_int('udp_trickle_interval', 1000, 1, 60000)
         widgets = (
             self.spinUdpTricklePort,
             self.spinUdpTricklePackets,

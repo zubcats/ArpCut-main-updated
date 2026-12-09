@@ -302,8 +302,8 @@ SETTINGS_VALS = [
     False,
     False,
     0,
-    1,
-    100,
+    20,
+    1000,
     True,
     True,
 ]

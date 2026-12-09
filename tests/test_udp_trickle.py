@@ -209,6 +209,8 @@ class TestUdpTrickleUi(unittest.TestCase):
         self.assertIn("setObjectName('spinUdpTricklePort')", main)
         self.assertIn("setObjectName('spinUdpTricklePackets')", main)
         self.assertIn("setObjectName('spinUdpTrickleInterval')", main)
+        self.assertIn('self.spinUdpTricklePackets.setValue(20)', main)
+        self.assertIn('self.spinUdpTrickleInterval.setValue(1000)', main)
         self.assertNotIn('chkUdpTrickle', main)
         self.assertNotIn('lblUdpTrickleQueued', main)
         self.assertIn('def _sync_lower_flow_chrome', main)
