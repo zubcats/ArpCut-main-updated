@@ -56,7 +56,21 @@ def _set_trickle_timer_resolution(active: bool) -> None:
 
 
 def _udp_ports(pkt):
-    """Source and dest ports. Same match Clumzy classifyPort uses on the UDP header."""
+    """Source and dest ports of one UDP datagram.
+
+    Only IP protocol 17. TCP and every other protocol stay on the normal path.
+    A fragment has no port header here, so it is not classified and must be forwarded.
+    """
+    try:
+        ip = pkt[IP]
+        if int(getattr(ip, 'proto', 0) or 0) != _IP_PROTO_UDP:
+            return None
+        if int(getattr(ip, 'frag', 0) or 0) != 0:
+            return None
+        if int(getattr(ip, 'flags', 0) or 0) & 0x1:
+            return None
+    except Exception:
+        return None
     try:
         if pkt.haslayer('UDP'):
             udp = pkt['UDP']
@@ -65,10 +79,7 @@ def _udp_ports(pkt):
     except Exception:
         pass
     try:
-        ip = pkt[IP]
-        if int(getattr(ip, 'proto', 0) or 0) != _IP_PROTO_UDP:
-            return None
-        payload = bytes(ip.payload)
+        payload = bytes(pkt[IP].payload)
         if len(payload) < 4:
             return None
         sport, dport = struct.unpack_from('!HH', payload)
@@ -699,6 +710,17 @@ class MitmForwarder:
 
         # Outbound: victim -> router/internet
         if src == self.victim['ip']:
+            if self.udp_trickle_enabled:
+                pkt[Ether].src = self.my_mac
+                pkt[Ether].dst = self.router['mac']
+                self._fix_checksums(pkt)
+                # One configured UDP port is queued. Every other packet, including
+                # other UDP ports, is forwarded now.
+                if self._maybe_hold_udp(pkt, 'out'):
+                    return
+                self._send(pkt)
+                self._fwd_count += 1
+                return
             if self.drop_from_victim:
                 self._drop_count += 1
                 if self._debug and self._drop_count <= 3:
@@ -707,10 +729,6 @@ class MitmForwarder:
             pkt[Ether].src = self.my_mac
             pkt[Ether].dst = self.router['mac']
             self._fix_checksums(pkt)
-            # Queue owns this UDP port the way Clumzy does: take it off the
-            # path before percent-cut or loss can throw it away.
-            if self._maybe_hold_udp(pkt, 'out'):
-                return
             sz = self._packet_size_bytes(pkt)
             if not self._passes_ratio(self.pass_from_victim_pct, 'out', sz):
                 self._drop_count += 1
@@ -733,6 +751,15 @@ class MitmForwarder:
 
         # Inbound: router -> victim
         elif dst == self.victim['ip']:
+            if self.udp_trickle_enabled:
+                pkt[Ether].src = self.my_mac
+                pkt[Ether].dst = self.victim['mac']
+                self._fix_checksums(pkt)
+                if self._maybe_hold_udp(pkt, 'in'):
+                    return
+                self._send(pkt)
+                self._fwd_count += 1
+                return
             if self.drop_to_victim:
                 self._drop_count += 1
                 if self._debug and self._drop_count <= 3:
@@ -741,8 +768,6 @@ class MitmForwarder:
             pkt[Ether].src = self.my_mac
             pkt[Ether].dst = self.victim['mac']
             self._fix_checksums(pkt)
-            if self._maybe_hold_udp(pkt, 'in'):
-                return
             sz = self._packet_size_bytes(pkt)
             if not self._passes_ratio(self.pass_to_victim_pct, 'in', sz):
                 self._drop_count += 1

@@ -1592,6 +1592,11 @@ class Killer:
             and getattr(fw, 'running', False)
             and mac in (self.killed or {})
         ):
+            # Trickle is its own relay: pass every packet, then hold one UDP port.
+            # A leftover full drop would discard UDP that is not that port, so the
+            # console could not reach multiplayer and the queue would never see it.
+            if hasattr(fw, 'pass_all_live'):
+                fw.pass_all_live()
             fw.configure_udp_trickle(**spec)
             return True
         if mac not in self.killed:

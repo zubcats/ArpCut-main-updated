@@ -162,6 +162,41 @@ class TestUdpTrickleOnForwarder(unittest.TestCase):
         self.assertEqual(fw.udp_trickle_queued(), 1)
         self.assertEqual(sent, [])
 
+    def test_other_udp_is_forwarded_even_when_the_relay_would_drop(self) -> None:
+        from scapy.all import IP, TCP, UDP, Ether
+
+        fw = _forwarder()
+        fw.running = True
+        fw.victim = {'ip': '10.0.0.8', 'mac': 'aa:aa:aa:aa:aa:aa'}
+        fw.router = {'ip': '10.0.0.1', 'mac': 'bb:bb:bb:bb:bb:bb'}
+        fw.my_mac = 'cc:cc:cc:cc:cc:cc'
+        fw.drop_from_victim = True
+        fw.drop_to_victim = True
+        fw.pass_from_victim_pct = 0
+        fw.pass_to_victim_pct = 0
+        sent: list = []
+        fw._send = sent.append
+        fw.configure_udp_trickle(
+            port=3074, inbound=True, outbound=True, packets=20, interval_ms=1000
+        )
+
+        def _out(payload):
+            return Ether(src='aa:aa:aa:aa:aa:aa', dst='cc:cc:cc:cc:cc:cc') / IP(
+                src='10.0.0.8', dst='8.8.8.8'
+            ) / payload
+
+        def _in(payload):
+            return Ether(src='bb:bb:bb:bb:bb:bb', dst='cc:cc:cc:cc:cc:cc') / IP(
+                src='8.8.8.8', dst='10.0.0.8'
+            ) / payload
+
+        fw._process_packet(_out(UDP(sport=40000, dport=3074) / b'game'))
+        fw._process_packet(_out(UDP(sport=40000, dport=53) / b'dns'))
+        fw._process_packet(_out(TCP(sport=1234, dport=443) / b'web'))
+        fw._process_packet(_in(UDP(sport=3075, dport=50000) / b'other'))
+        self.assertEqual(fw.udp_trickle_queued(), 1)
+        self.assertEqual(len(sent), 3)
+
 
 class TestUdpTrickleKiller(unittest.TestCase):
     def test_live_forwarder_is_configured_without_restart(self) -> None:
