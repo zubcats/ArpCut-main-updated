@@ -42,31 +42,31 @@ class ClumzyModeIsolationTests(unittest.TestCase):
         self.assertEqual(len(calls[0].args), 1)
         self.assertFalse(calls[0].keywords)
 
-    def test_startup_fork_exists_before_main_window(self) -> None:
+    def test_startup_opens_the_normal_window(self) -> None:
         src = _read('src/zubcut.py')
-        fork = src.index('run_clumzy_mode')
-        main = src.index('ZubCutApp(window_icon=icon)')
-        self.assertLess(fork, main)
-        self.assertIn("run_clumzy_mode", src)
-        self.assertIn("'clumsy_mode'", src)
+        self.assertNotIn('run_clumzy_mode', src)
+        self.assertIn('ZubCutApp(window_icon=icon)', src)
+        self.assertLess(
+            src.index('_validate_license_or_exit(icon)'),
+            src.index('ZubCutApp(window_icon=icon)'),
+        )
 
-    def test_ui_says_clumzy_mode(self) -> None:
+    def test_settings_has_no_clumzy_mode_toggle(self) -> None:
         settings = _read('src/gui/settings.py')
-        self.assertIn("QCheckBox('Clumzy Mode'", settings)
+        self.assertNotIn("QCheckBox('Clumzy Mode'", settings)
         self.assertNotIn("QCheckBox('Clumsy Mode'", settings)
-        self.assertNotIn("'Install Clumsy mode'", settings)
-        self.assertIn("'Install Clumzy Mode'", settings)
+        self.assertNotIn("'Install Clumzy Mode'", settings)
         iss = _read('installer/ZubCut.iss')
-        self.assertIn('Clumzy Mode', iss)
+        self.assertIn('Flags: unchecked', iss)
         self.assertNotIn('Description: "Clumsy mode', iss)
 
-    def test_startup_fork_keeps_license_check(self) -> None:
-        src = _read('src/zubcut.py')
-        fork = src.index('run_clumzy_mode')
-        license_call = src.index('_start_license_runtime_validation(GUI, icon)')
-        main = src.index('ZubCutApp(window_icon=icon)')
-        self.assertLess(fork, license_call)
-        self.assertLess(license_call, main)
+    def test_clumzy_mode_cannot_turn_on(self) -> None:
+        import sys
+
+        sys.path.insert(0, _SRC)
+        from tools.clumsy_inline import clumsy_mode_enabled
+
+        self.assertFalse(clumsy_mode_enabled())
 
     def test_startup_does_not_run_old_ics_repair(self) -> None:
         src = _read('src/zubcut.py')

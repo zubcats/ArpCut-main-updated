@@ -45,7 +45,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 ; Default is checked (omit Flags: unchecked). "checked" is not a valid [Tasks] flag in Inno Setup.
-Name: "clumsymode"; Description: "Clumzy Mode (Clumzy engine + WinDivert for PC Mobile Hotspot)"; GroupDescription: "Optional:"
+Name: "clumsymode"; Description: "Clumzy Mode (Clumzy engine + WinDivert for PC Mobile Hotspot)"; GroupDescription: "Optional:"; Flags: unchecked
 
 ; Onedir replace is handled in [Code] PrepareToInstall (wait for ZubCut.exe to exit,
 ; rename _internal → backup, restore if python311.dll is missing after copy).

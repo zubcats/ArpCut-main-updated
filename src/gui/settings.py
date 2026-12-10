@@ -12,7 +12,6 @@ from PyQt5.QtWidgets import (
     QScrollArea,
     QWidget,
     QSizePolicy,
-    QGraphicsOpacityEffect,
     QListWidget,
     QListWidgetItem,
     QAbstractItemView,
@@ -64,12 +63,6 @@ from tools.updater_debug import (
 from constants import *
 import constants as _zcut_constants
 
-from tools.clumsy_inline import (
-    clumsy_bundle_incomplete,
-    clumsy_bundle_offered,
-    windivert_driver_installed,
-)
-from tools.clumsy_ics import mark_clumsy_settings_restart_pending
 from tools.utils_gui import restart_zubcut
 
 _UPDATE_BTN_QSS_FALLBACK = (
@@ -248,31 +241,9 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         QTimer.singleShot(0, self._finalize_settings_layout)
 
     def _install_clumsy_controls(self):
-        self.chkClumsy = QCheckBox('Clumzy Mode', self.gridLayoutWidget_2)
-        self.chkClumsy.setToolTip(
-            'Restart ZubCut into Clumzy Mode: the Clumzy packet engine '
-            '(filter true, all forwarded packets). Normal ARP Kill is not used. '
-            'ZubCut does not turn on or repair Windows sharing or Mobile Hotspot. '
-            'Run ZubCut as Administrator.'
-        )
-        self.lblClumsyPath = QLabel('Clumzy Mode uses the bundled Clumzy engine', self.gridLayoutWidget_2)
-        self.lblClumsyPath.setWordWrap(True)
-        self.lblClumsyPath.setToolTip(
-            'Clumzy Mode replaces the main window. Kill / Lag Switch / Dupe use Clumzy Freeze '
-            'on all hotspot traffic. Turn the checkbox off and restart to return to normal ZubCut.'
-        )
-        self.btnClumsyInstall = QPushButton('Install Clumzy mode…', self.gridLayoutWidget_2)
-        self.btnClumsyInstall.setToolTip(
-            'Downloads the latest experimental installer (includes Clumzy / WinDivert).'
-        )
-        self.gridLayout_3.addWidget(self.chkClumsy, 2, 0, 1, 2)
-        self.gridLayout_3.addWidget(self.btnClumsyInstall, 2, 2, 1, 2)
-        self.gridLayout_3.addWidget(self.lblClumsyPath, 3, 0, 1, 4)
-        self._relayout_misc_group()
-        self.groupBox_keys.setMinimumHeight(176)
-        self._clumsy_toggle_guard = False
-        self.chkClumsy.stateChanged.connect(self._on_clumsy_checkbox_changed)
-        self.btnClumsyInstall.clicked.connect(self._on_clumsy_install_clicked)
+        """Clumzy Mode is removed. Regular Settings stay on the home-LAN window."""
+        return
+
 
     def _fix_network_interface_combo(self) -> None:
         """Visible adapter list — combo popups fail in this frameless + scroll window."""
@@ -294,7 +265,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
             lay = gb.layout()
         hint = QLabel(
             'This PC’s Wi‑Fi or Ethernet. '
-            'Leftover Mobile Hotspot adapters stay hidden unless Clumzy Mode is on.',
+            'Leftover Mobile Hotspot adapters stay hidden.',
             gb,
         )
         hint.setObjectName('lblIfaceHint')
@@ -444,160 +415,11 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._layout_size_locked = True
 
     def _refresh_clumsy_settings_widgets(self):
-        if not sys.platform.startswith('win'):
-            sig = ('hidden',)
-            if sig == getattr(self, '_clumsy_widgets_sig', None):
-                return
-            self._clumsy_widgets_sig = sig
-            self.chkClumsy.hide()
-            self.btnClumsyInstall.hide()
-            self.lblClumsyPath.hide()
-            self._layout_size_locked = False
-            return
-        bundle = clumsy_bundle_offered()
-        driver_ok = windivert_driver_installed()
-        incomplete = clumsy_bundle_incomplete()
-        try:
-            clumsy_on = bool(self.chkClumsy.isChecked())
-        except Exception:
-            clumsy_on = False
-        shell = bool(getattr(self.app, 'clumzy_mode_shell', False))
-        sig = (bundle, driver_ok, incomplete, clumsy_on, shell)
-        if sig == getattr(self, '_clumsy_widgets_sig', None):
-            return
-        self._clumsy_widgets_sig = sig
-        self._layout_size_locked = False
-        if bundle and driver_ok:
-            self.btnClumsyInstall.hide()
-            self.chkClumsy.show()
-            self.lblClumsyPath.show()
-            self._update_clumsy_path_label()
-        elif incomplete:
-            self.chkClumsy.hide()
-            self.btnClumsyInstall.show()
-            self.btnClumsyInstall.setText('Repair Clumzy / WinDivert')
-            self.lblClumsyPath.hide()
-        else:
-            self.chkClumsy.hide()
-            self.btnClumsyInstall.show()
-            self.btnClumsyInstall.setText('Install Clumzy Mode')
-            self.lblClumsyPath.hide()
-        self._apply_clumzy_unavailable_controls()
+        return
 
     def _apply_clumzy_unavailable_controls(self) -> None:
-        """Grey out Settings pages that have no effect while Clumzy Mode is the shell."""
-        if not getattr(self.app, 'clumzy_mode_shell', False):
-            return
-        tip = 'Not used in Clumzy Mode. Turn Clumzy Mode off to use LAN scan settings.'
-        for w in (self.groupBox_4, self.groupBox_2):
-            if w is None:
-                continue
-            w.setEnabled(False)
-            w.setToolTip(tip)
-            if w.graphicsEffect() is None:
-                dim = QGraphicsOpacityEffect(w)
-                dim.setOpacity(0.45)
-                w.setGraphicsEffect(dim)
+        return
 
-    def _update_clumsy_path_label(self) -> None:
-        self.lblClumsyPath.setText(
-            'Clumzy Mode: bundled Clumzy engine. ZubCut does not change '
-            'Windows sharing or Mobile Hotspot.'
-        )
-
-    def _on_clumsy_checkbox_changed(self, _state):
-        if self._clumsy_toggle_guard:
-            return
-        if not self.chkClumsy.isVisible():
-            return
-        new_v = self.chkClumsy.isChecked()
-        try:
-            old_v = bool(get_settings('clumsy_mode'))
-        except Exception:
-            old_v = False
-        if new_v == old_v:
-            return
-        if MsgType.WARN(
-            self,
-            'Restart ZubCut',
-            'Changing Clumzy Mode requires a full restart.\nRestart now?',
-            Buttons.YES | Buttons.NO,
-        ) == Buttons.NO:
-            self._clumsy_toggle_guard = True
-            self.chkClumsy.setChecked(old_v)
-            self._clumsy_toggle_guard = False
-            return
-        try:
-            from tools.clumsy_ics import mark_clumsy_settings_restart_pending
-
-            mark_clumsy_settings_restart_pending()
-            set_settings_many(
-                {
-                    'clumsy_persist_across_restart': True,
-                    'clumsy_mode': new_v,
-                }
-            )
-            restart_zubcut(self.app)
-        except Exception as exc:
-            from tools.user_errors import format_build_version_hint
-
-            self._clumsy_toggle_guard = True
-            self.chkClumsy.setChecked(old_v)
-            self._clumsy_toggle_guard = False
-            try:
-                set_settings('clumsy_mode', old_v)
-            except Exception:
-                pass
-            MsgType.ERROR(
-                self,
-                'Clumzy Mode',
-                'ZubCut hit an error while changing Clumzy Mode.\n\n'
-                f'{exc}\n\n'
-                'If this keeps happening, send the newest '
-                f'%TEMP%\\{APP_BUNDLE_NAME}-crash-ZC-*.log file.'
-                f'{format_build_version_hint()}',
-                Buttons.OK,
-            )
-
-    def _on_clumsy_install_clicked(self):
-        url = (UPDATE_DOWNLOAD_URL_EXPERIMENTAL or '').strip()
-        if not url:
-            MsgType.WARN(
-                self,
-                'Download not configured',
-                'No experimental installer URL is configured in this build.',
-                Buttons.OK,
-            )
-            return
-        if MsgType.WARN(
-            None,
-            'Install Clumzy Mode',
-            (
-                'This downloads the latest experimental ZubCut installer '
-                '(with optional WinDivert / Clumzy components).\n'
-                'Continue?'
-            ),
-            Buttons.YES | Buttons.NO,
-        ) == Buttons.NO:
-            return
-        try:
-            path = download_update_with_progress_dialog(
-                self,
-                url,
-                expected_size=0,
-                refresh_metadata_first=True,
-            )
-            if path is None:
-                return
-            launch_installer(path)
-            self.app.quit_all()
-        except Exception as e:
-            MsgType.ERROR(
-                None,
-                'Download failed',
-                f'Could not download installer.\n{e}',
-                Buttons.OK,
-            )
 
     def _install_percent_keybind_row(self):
         self.labelKeyPctCut = QLabel('Percent Cut toggle (main window)', self.groupBox_keys)
@@ -725,11 +547,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 traffic_pct = 50
 
         try:
-            clumsy_mode = bool(get_settings('clumsy_mode'))
-        except Exception:
-            clumsy_mode = False
-
-        try:
             iface_stash = str(get_settings('iface_before_clumsy') or '')
         except Exception:
             iface_stash = ''
@@ -754,7 +571,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 'show_scan_mac_column': show_mac,
                 'show_scan_vendor_column': show_ven,
                 'traffic_percent': traffic_pct,
-                'clumsy_mode': clumsy_mode,
+                'clumsy_mode': False,
             }
         )
 
@@ -950,13 +767,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self.keySeqPctCut.setKeySequence(keyseq_from_setting(s.get('key_pctcut'), Qt.Key_K))
         self.keySeqTrickle.setKeySequence(keyseq_from_setting(s.get('key_trickle'), Qt.Key_T))
 
-        try:
-            clumsy_mode = bool(s.get('clumsy_mode', False))
-        except Exception:
-            clumsy_mode = False
-        self._clumsy_toggle_guard = True
-        self.chkClumsy.setChecked(clumsy_mode)
-        self._clumsy_toggle_guard = False
         self._refresh_clumsy_settings_widgets()
         self._apply_clumzy_unavailable_controls()
 

@@ -110,12 +110,8 @@ def clumsy_runtime_ready() -> bool:
 
 
 def clumsy_mode_enabled() -> bool:
-    try:
-        from tools.utils_gui import get_settings
-
-        return bool(get_settings('clumsy_mode'))
-    except Exception:
-        return False
+    """Clumzy Mode is not part of ZubCut. Home-LAN Kill/Lag/Dupe stay on ARP."""
+    return False
 
 
 def ics_forwarding_must_stay_on() -> bool:

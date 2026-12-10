@@ -230,7 +230,7 @@ class ClumsyHotspotSafetyTests(unittest.TestCase):
         self.assertNotIn('maybe_ensure_wlan_autoconfig_on_startup', src)
         self.assertIn('reset_clumsy_mode_on_startup', src)
 
-    def test_reset_clumsy_mode_on_startup_keeps_setting(self) -> None:
+    def test_reset_clumsy_mode_on_startup_turns_it_off(self) -> None:
         from unittest.mock import patch
 
         with patch.object(ics.os, 'name', 'nt'), patch(
@@ -241,9 +241,12 @@ class ClumsyHotspotSafetyTests(unittest.TestCase):
             return_value={'clumsy_mode': True, 'clumsy_persist_across_restart': False},
         ), patch('tools.utils_gui.set_settings_many') as sm:
             ics.reset_clumsy_mode_on_startup()
-        sm.assert_not_called()
+        sm.assert_called_once_with({
+            'clumsy_mode': False,
+            'clumsy_persist_across_restart': False,
+        })
 
-    def test_reset_clumsy_mode_skips_when_restart_marker_present(self) -> None:
+    def test_reset_clumsy_mode_clears_even_when_restart_marker_present(self) -> None:
         from unittest.mock import patch
 
         with patch.object(ics.os, 'name', 'nt'), patch(
@@ -254,9 +257,12 @@ class ClumsyHotspotSafetyTests(unittest.TestCase):
             return_value={'clumsy_mode': True, 'clumsy_persist_across_restart': False},
         ), patch('tools.utils_gui.set_settings_many') as sm:
             ics.reset_clumsy_mode_on_startup()
-        sm.assert_not_called()
+        sm.assert_called_once_with({
+            'clumsy_mode': False,
+            'clumsy_persist_across_restart': False,
+        })
 
-    def test_reset_clumsy_mode_skips_when_persist_flag_set(self) -> None:
+    def test_reset_clumsy_mode_restores_the_lan_adapter(self) -> None:
         from unittest.mock import patch
 
         with patch.object(ics.os, 'name', 'nt'), patch(
@@ -264,10 +270,19 @@ class ClumsyHotspotSafetyTests(unittest.TestCase):
             return_value=False,
         ), patch(
             'tools.utils_gui.import_settings_as_dict',
-            return_value={'clumsy_mode': True, 'clumsy_persist_across_restart': True},
+            return_value={
+                'clumsy_mode': True,
+                'clumsy_persist_across_restart': True,
+                'iface_before_clumsy': 'Wi-Fi',
+            },
         ), patch('tools.utils_gui.set_settings_many') as sm:
             ics.reset_clumsy_mode_on_startup()
-        sm.assert_called_once_with({'clumsy_persist_across_restart': False})
+        sm.assert_called_once_with({
+            'clumsy_mode': False,
+            'clumsy_persist_across_restart': False,
+            'iface': 'Wi-Fi',
+            'iface_before_clumsy': '',
+        })
 
     def test_maybe_repair_does_not_clear_softap_or_sharing(self) -> None:
         from unittest.mock import patch

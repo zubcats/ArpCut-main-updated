@@ -1,6 +1,6 @@
 # ZubCut
 
-**ZubCut** is a Windows app for network testing with game consoles and other LAN devices. Scan your network, block or shape traffic per device, and use **PC Mobile Hotspot** mode (Clumsy / ICS) so a PS5 or Xbox on your PC’s hotspot gets real packet-level Kill, Lag Switch, Dupe, Percent Cut, and Advanced Lag—without fighting the wrong network path.
+**ZubCut** is a Windows app for network testing with game consoles and other LAN devices. Scan your network and use Kill, Lag Switch, Dupe, Percent Cut, and UDP Trickle on the home LAN. Hotspot work stays in the separate Clumzy program.
 
 **By [ZubOnTop](https://linktr.ee/zubcastle)** · Windows 10/11 (64-bit) · **Run as Administrator**
 

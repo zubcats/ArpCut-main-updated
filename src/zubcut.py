@@ -491,20 +491,6 @@ if __name__ == "__main__":
             pass
     repair_settings()
     _validate_license_or_exit(icon)
-    _clumzy_on = False
-    try:
-        from tools.utils_gui import get_settings as _gs_mode
-
-        _clumzy_on = bool(_gs_mode('clumsy_mode'))
-    except Exception:
-        _clumzy_on = False
-    if _clumzy_on and _sys.platform.startswith('win'):
-        from gui.clumzy_mode_window import run_clumzy_mode
-
-        GUI = run_clumzy_mode(app, icon)
-        _start_license_runtime_validation(GUI, icon)
-        GUI.activateWindow()
-        exit(app.exec_())
     GUI = ZubCutApp(window_icon=icon)
     _start_license_runtime_validation(GUI, icon)
     GUI.show()
@@ -562,7 +548,7 @@ if __name__ == "__main__":
         from tools.utils_gui import is_admin as _is_admin
 
         if _is_admin():
-            GUI.log('Running as Administrator (required for Kill / Clumzy Mode).', _UI_LOG_RESTORE_FG)
+            GUI.log('Running as Administrator (required for Kill).', _UI_LOG_RESTORE_FG)
         else:
             GUI.log(
                 'Not running as Administrator — approve UAC on launch or reinstall from latest build.',

@@ -301,12 +301,7 @@ def rollback_clumsy_ics() -> Tuple[bool, str]:
 
 
 def reset_clumsy_mode_on_startup() -> None:
-    """Keep Clumzy Mode across quit/relaunch.
-
-    A marker file (and legacy clumsy_persist_across_restart) is still consumed
-    after a Settings restart so the new process can take the single-instance lock.
-    The checkbox itself is no longer cleared on a cold start.
-    """
+    """Turn Clumzy Mode off. A saved checkbox must not replace the normal window."""
     if os.name != 'nt':
         return
     try:
@@ -314,8 +309,15 @@ def reset_clumsy_mode_on_startup() -> None:
 
         consume_clumsy_settings_restart_pending()
         raw = import_settings_as_dict()
-        if bool(raw.get('clumsy_persist_across_restart')):
-            set_settings_many({'clumsy_persist_across_restart': False})
+        updates = {
+            'clumsy_mode': False,
+            'clumsy_persist_across_restart': False,
+        }
+        stash = str(raw.get('iface_before_clumsy') or '').strip()
+        if bool(raw.get('clumsy_mode')) and stash:
+            updates['iface'] = stash
+            updates['iface_before_clumsy'] = ''
+        set_settings_many(updates)
     except Exception:
         pass
 

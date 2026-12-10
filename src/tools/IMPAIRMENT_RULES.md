@@ -52,9 +52,9 @@ changing `main.py`, `ics_windivert_shaper.py`, or `clumsy_inline.py`.
 - **Wrong:** Keep old Clumsy ICS prep: `HNetShare` Enable/DisableSharing, start/stop
   `hostednetwork`, add/remove `192.168.137.1`, start `SharedAccess` / `icssvc`,
   or "repair sharing" on launch / Clumzy toggle.
-- **Right:** Clumzy Mode is the Clumzy engine in ZubCut. The user turns Windows
-  Mobile Hotspot on themselves if they want that path. ZubCut never enables,
-  repairs, or tears down sharing or hotspot.
+- **Right:** ZubCut is the home-LAN app. `clumsy_mode_enabled()` stays false and
+  startup never opens the Clumzy window. Hotspot lag is the separate Clumzy
+  program. ZubCut never enables, repairs, or tears down sharing or hotspot.
 
 ## Home LAN IP forwarding
 

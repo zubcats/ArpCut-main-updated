@@ -1174,15 +1174,6 @@ def launch_installer(tmp_path, *, no_ui=False):
             '/FORCECLOSEAPPLICATIONS',
             f'/LOG={install_log}',
         ]
-    if sys.platform.startswith('win'):
-        try:
-            from tools.clumsy_inline import clumsy_bundle_offered
-
-            if clumsy_bundle_offered():
-                flags.append('/MERGETASKS=clumsymode')
-        except Exception:
-            pass
-
     installer_abs = os.path.abspath(tmp_path)
     # Direct child so the admin token is inherited — but break away from the
     # GUI job. Without breakaway, quit_all killed Setup in the same job.
