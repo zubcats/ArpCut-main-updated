@@ -52,9 +52,6 @@ _PC_CLEAN_PATCHES = (
     patch('tools.utils_gui.ensure_npcap_service_running', return_value=True),
     patch('tools.utils_gui.npcap_admin_only_enabled', return_value=False),
     patch('tools.utils_gui.npcap_exists', return_value=True),
-    patch('tools.clumsy_inline.clumsy_bundle_incomplete', return_value=False),
-    patch('tools.clumsy_inline.clumsy_mode_enabled', return_value=False),
-    patch('tools.clumsy_inline.windivert_bundle_complete', return_value=True),
 )
 
 
@@ -117,7 +114,6 @@ class TestCollectPcReadiness(unittest.TestCase):
             )
         codes = {f.code for f in findings}
         self.assertIn('ZC-ROUTE', codes)
-        self.assertIn('ZC-WD-HVCI', codes)
 
     @_apply_pc_clean_patches
     def test_pc_fail_winpcap_and_gwmac(self, *_mocks):
@@ -135,10 +131,8 @@ class TestCollectPcReadiness(unittest.TestCase):
         self.assertIn('ZC-GWMAC', codes)
 
     @_apply_pc_clean_patches
-    def test_pc_warn_windivert_when_clumsy_on(self, *_mocks):
-        with patch('tools.clumsy_inline.clumsy_mode_enabled', return_value=True), patch(
-            'tools.clumsy_inline.windivert_bundle_complete', return_value=False
-        ), patch(
+    def test_pc_wifi_hints(self, *_mocks):
+        with patch(
             'tools.readiness.probe_wifi_link_hint_codes', return_value=['ZC-WPA3', 'ZC-MLO']
         ):
             findings = collect_pc_readiness(
@@ -150,26 +144,8 @@ class TestCollectPcReadiness(unittest.TestCase):
                 probe_wifi=True,
             )
         codes = {f.code for f in findings}
-        self.assertIn('ZC-WD', codes)
         self.assertIn('ZC-WPA3', codes)
         self.assertIn('ZC-MLO', codes)
-
-    @_apply_pc_clean_patches
-    def test_pc_no_windivert_warn_in_dev_when_clumsy_off(self, *_mocks):
-        # clumsy_bundle_incomplete() is often True in non-frozen checkouts — must not spam.
-        with patch('tools.clumsy_inline.clumsy_bundle_incomplete', return_value=True), patch(
-            'tools.clumsy_inline.clumsy_mode_enabled', return_value=False
-        ), patch.object(sys, 'frozen', False, create=True):
-            findings = collect_pc_readiness(
-                is_admin=True,
-                iface_name='Wi-Fi',
-                iface_ip='192.168.1.20',
-                router_ip='192.168.1.1',
-                router_mac='11:22:33:44:55:66',
-                probe_wifi=False,
-            )
-        codes = {f.code for f in findings}
-        self.assertNotIn('ZC-WD', codes)
 
     @_apply_pc_clean_patches
     def test_pc_fail_gateway_subnet(self, *_mocks):

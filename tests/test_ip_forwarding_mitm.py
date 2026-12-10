@@ -33,7 +33,7 @@ class TestIpForwardingMitm(unittest.TestCase):
             mock.patch('networking.killer.enable_ip_forwarding') as enable,
             mock.patch('networking.killer.disable_ip_forwarding') as disable,
             mock.patch(
-                'tools.clumsy_inline.ics_forwarding_must_stay_on',
+                'tools.windows_network_tune.hotspot_session_live',
                 return_value=False,
             ),
         ):
@@ -41,7 +41,7 @@ class TestIpForwardingMitm(unittest.TestCase):
         enable.assert_not_called()
         disable.assert_called_once()
 
-    def test_stop_forwarder_skips_disable_in_clumsy_mode(self) -> None:
+    def test_stop_forwarder_skips_disable_when_hotspot_live(self) -> None:
         from networking.killer import Killer
 
         k = Killer.__new__(Killer)
@@ -50,7 +50,7 @@ class TestIpForwardingMitm(unittest.TestCase):
         with (
             mock.patch('networking.killer.disable_ip_forwarding') as disable,
             mock.patch(
-                'tools.clumsy_inline.ics_forwarding_must_stay_on',
+                'tools.windows_network_tune.hotspot_session_live',
                 return_value=True,
             ),
         ):
@@ -111,7 +111,7 @@ class TestIpForwardingMitm(unittest.TestCase):
             )
         ]
         self.assertIn('disable_ip_forwarding(blocking=True)', block)
-        self.assertIn('ics_forwarding_must_stay_on', block)
+        self.assertIn('hotspot_session_live', block)
 
     def test_iface_indexes_from_netsh_parses_idx(self) -> None:
         path = os.path.join(_SRC, 'networking', 'killer.py')
@@ -184,7 +184,7 @@ class TestIpForwardingMitm(unittest.TestCase):
         with open(path, encoding='utf-8') as f:
             src = f.read()
         block = src[src.index('def _warm_lan_mitm_stack') : src.index('def _schedule_lan_ipv6_probe')]
-        self.assertIn('ics_forwarding_must_stay_on', block)
+        self.assertIn('hotspot_session_live', block)
 
     def test_killer_init_does_not_enable_forwarding(self) -> None:
         path = os.path.join(_SRC, 'networking', 'killer.py')

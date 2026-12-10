@@ -6,15 +6,6 @@ from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication
 
 from networking.nicknames import parse_nickname_profile_key
-from tools.clumsy_inline import (
-    clumsy_ics_lag_can_use_windivert,
-    clumsy_ics_resolve_victim_ip,
-    clumsy_mode_enabled,
-    clumsy_windivert_probe_detail,
-    clumsy_windivert_unavailable_reason,
-    release_ics_victim_block,
-)
-from tools.ics_impairment_policy import impairment_status_line
 from tools.pfctl import _is_valid_ip
 from tools.utils_gui import get_settings
 from gui.impairment_shared import (
@@ -113,14 +104,12 @@ class ImpairmentKillMixin:
         if device.get('admin'):
             self.log('Cannot kill Router / Me', UI_LOG_VICTIM_BLOCK_FG)
             return
-        resolved = clumsy_ics_resolve_victim_ip(device, self.scanner) or str(
-            device.get('ip') or ''
-        ).strip()
+        resolved = str(device.get('ip') or '').strip()
         if resolved:
             device = dict(device)
             device['ip'] = resolved
         if not _is_valid_ip(device.get('ip') or ''):
-            self.log('Target has no IP yet — enable Internet sharing and rescan.', 'red')
+            self.log('Target has no IP yet — rescan.', 'red')
             return
 
         if self._kill_ui_shows_on(device['mac'], device.get('ip'), device):
@@ -389,7 +378,7 @@ class ImpairmentKillMixin:
                 pass
             try:
                 plan = self._impairment_plan_for(dev)
-                if clumsy_mode_enabled() and plan.is_ics_downstream:
+                if plan.is_ics_downstream:
                     dev = self._prepare_victim_for_impairment(dev, fast=True)
                     rip = self._ics_hotspot_victim_ip(dev) or str(dev.get('ip') or '').strip()
                     if rip:
@@ -584,21 +573,6 @@ class ImpairmentKillMixin:
                 return
             kill_applied = False
             if turn_on:
-                if clumsy_mode_enabled():
-                    plan = self._impairment_plan_for(device)
-                    if plan.is_ics_downstream and not clumsy_ics_lag_can_use_windivert(
-                        device, self.scanner
-                    ):
-                        self.log(
-                            'Kill on hotspot needs WinDivert: '
-                            + clumsy_windivert_unavailable_reason(device),
-                            'red',
-                        )
-                        self._set_killed_profile(device, False)
-                        self._sync_killed_devices()
-                        self._updateKillButtonState()
-                        self._repaint_device_table_rows(device)
-                        return
                 _mark('crossflow_start')
                 if self.lag_active and self.lag_device_mac == mac:
                     self.stopLagSwitch(refresh_dialog=True)
@@ -1112,11 +1086,7 @@ class ImpairmentKillMixin:
                 )
             return
         if base_tip and not fast:
-            plan = self._impairment_plan_for(device)
-            tip = base_tip
-            if clumsy_mode_enabled() and not device.get('admin'):
-                tip += f' Path: {impairment_status_line(plan)}'
-            self.btnKill.setToolTip(tip)
+            self.btnKill.setToolTip(base_tip)
         elif base_tip:
             self.btnKill.setToolTip(base_tip)
         is_active = self._kill_ui_shows_on(mac, device.get('ip'), device)

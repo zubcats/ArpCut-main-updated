@@ -95,10 +95,7 @@ class TestLaunchInstallerWaiter(unittest.TestCase):
 
                 return _P()
 
-            with patch('tools.updater_core.subprocess.Popen', side_effect=_popen), patch(
-                'tools.clumsy_inline.clumsy_bundle_offered',
-                return_value=False,
-            ):
+            with patch('tools.updater_core.subprocess.Popen', side_effect=_popen):
                 launch_installer(installer, no_ui=False)
             self.assertGreaterEqual(len(calls), 1)
             # First spawn must be the setup exe itself (elevation inherits).

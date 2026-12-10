@@ -73,28 +73,6 @@ from tools.frameless_chrome import (
     setup_frameless_main_window,
     CustomTitleBar,
 )
-from tools.clumsy_inline import (
-    apply_clumsy_ics_router_context,
-    clumsy_ics_lag_can_use_windivert,
-    clumsy_ics_downstream_prefix,
-    clumsy_ics_resolve_victim_ip,
-    clumsy_windivert_unavailable_reason,
-    clumsy_windivert_probe_detail,
-    heal_ics_client_after_mitm,
-    release_ics_victim_block,
-    restore_ics_hotspot_connectivity,
-    clumsy_mode_enabled,
-    sync_clumsy_row,
-    use_windivert_for_advanced_ics_shaping,
-    victim_on_clumsy_ics_subnet,
-)
-from tools.ics_impairment_policy import (
-    classify_device_impairment,
-    device_row_for_impairment,
-    impairment_status_line,
-    quiesce_legacy_stack,
-    should_restore_remembered_kill,
-)
 from tools.keybinds import keyseq_from_setting
 from tools.branding import (
     load_application_qicon,
@@ -1782,11 +1760,9 @@ class ZubCutApp(
 
     def _ensure_clean_network_on_startup(self) -> None:
         """Remove leftover Kill/Dupe/Lag blocks from a prior session before the user acts."""
-        from tools.clumsy_ics import purge_clumsy_stale_attack_blocks
         from tools.pfctl import list_blocked_ips
         from tools.windows_network_tune import ensure_home_lan_mitm_forwarding_off
 
-        purge_clumsy_stale_attack_blocks()
         ensure_home_lan_mitm_forwarding_off()
         pre = list_blocked_ips()
         summary = self._teardown_all_attacks(log=False)
@@ -2307,10 +2283,6 @@ class ZubCutApp(
                 except Exception:
                     pass
         try:
-            sync_clumsy_row(self.scanner, allow_subnet_ping=False)
-        except Exception:
-            pass
-        try:
             self.scanner.inject_nicknamed_favorites()
         except Exception:
             pass
@@ -2393,9 +2365,7 @@ class ZubCutApp(
             mac = str(rem_device.get('mac') or '').strip()
             if not mac:
                 continue
-            if mac in remembered and should_restore_remembered_kill(
-                rem_device, self.scanner
-            ):
+            if mac in remembered:
                 # Cold post-scan ARP/router context — use full arm validation so
                 # remembered kills do not silently fail after rescan (fast_arm is
                 # for instant UI click paths).
@@ -2438,8 +2408,6 @@ class ZubCutApp(
 
         # Killer holds ARP for lag/dupe on LAN; explicit Kill uses killed_devices / ICS profiles.
         for mac, victim in self.killer.killed.items():
-            if not should_restore_remembered_kill(victim, self.scanner):
-                continue
             pk = nickname_profile_key(mac, victim.get('ip', ''))
             if pk:
                 self.killed_devices[pk] = True
@@ -2547,11 +2515,10 @@ class ZubCutApp(
         Installing builds is only from Settings → Install Latest Build.
         """
         self._start_periodic_update_availability_poll()
-        self._start_clumsy_inline_refresh_timer()
         self._start_impairment_warm_on_reactivate()
         self._schedule_impairment_stack_warm('startup')
         try:
-            # PC-only readiness in background — never gates Clumsy, never on Kill.
+            # PC-only readiness in background — never on Kill.
             QTimer.singleShot(800, lambda: self._schedule_pc_readiness_check(reason='startup'))
         except Exception:
             pass
@@ -2561,53 +2528,6 @@ class ZubCutApp(
         Legacy hook from upstream; unused.
         """
         pass
-
-    def _start_clumsy_inline_refresh_timer(self):
-        """While Clumsy mode is on, periodically re-resolve ICS console IP (ARP + rate-limited ping)."""
-        import sys
-
-        if not sys.platform.startswith('win'):
-            return
-        if getattr(self, '_clumsy_inline_refresh_timer', None) is None:
-            self._clumsy_inline_refresh_timer = QTimer(self)
-            self._clumsy_inline_refresh_timer.setInterval(7000)
-            self._clumsy_inline_refresh_timer.timeout.connect(self._refresh_clumsy_inline_row_if_needed)
-        self._clumsy_inline_refresh_timer.start()
-
-    def _refresh_clumsy_inline_row_if_needed(self):
-        """While Clumsy mode is on, periodically re-sync ICS dedupe from ARP only.
-
-        Do not pass allow_subnet_ping here: that path runs many sequential pings on
-        whatever thread calls it; on the GUI thread it froze the app for seconds
-        (especially when the console is no longer on the ICS subnet, e.g. plugged
-        straight into the router while Clumsy stays enabled in settings).
-        ICS subnet ping discovery runs from the scan thread in devices_appender.
-        """
-        if getattr(self, 'lag_active', False) or getattr(self, 'dupe_active', False):
-            return
-        try:
-            from tools.clumsy_inline import (
-                clumsy_mode_enabled,
-                clumsy_runtime_ready,
-                detect_inline_ip,
-                sync_clumsy_row,
-            )
-
-            if not clumsy_mode_enabled() or not clumsy_runtime_ready():
-                t = getattr(self, '_clumsy_inline_refresh_timer', None)
-                if t is not None and t.isActive():
-                    t.stop()
-                return
-
-            ip_before = detect_inline_ip(self.scanner, allow_subnet_ping=False)
-            n_before = len(self.scanner.devices)
-            sync_clumsy_row(self.scanner, allow_subnet_ping=False)
-            n_after = len(self.scanner.devices)
-            ip_after = detect_inline_ip(self.scanner, allow_subnet_ping=False)
-            if ip_before != ip_after or n_before != n_after:
-                self.showDevices()
-        except Exception:
-            pass
 
     def _schedule_npcap_prewarm(self, reason: str = 'startup') -> None:
         """Background Npcap maintenance + L2 socket warm (no external scripts)."""

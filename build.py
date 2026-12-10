@@ -6,7 +6,6 @@ Run: python build.py
 
 import os
 import py_compile
-import shutil
 import subprocess
 import sys
 import platform
@@ -26,7 +25,6 @@ def _ensure_packaged_sources_compile() -> None:
     rels = (
         os.path.join('src', 'zubcut.py'),
         os.path.join('src', 'gui', 'main.py'),
-        os.path.join('src', 'gui', 'clumzy_mode_window.py'),
         os.path.join('src', 'gui', 'settings.py'),
     )
     for rel in rels:
@@ -91,27 +89,6 @@ def _windows_pyinstaller_icon_path():
     return png
 
 
-def _stage_windivert_dist_if_present() -> None:
-    """Copy installer\\windivert into dist\\ZubCut\\windivert when binaries exist (local release builds)."""
-    src_dir = os.path.join(_ROOT, 'installer', 'windivert')
-    dll = os.path.join(src_dir, 'WinDivert.dll')
-    sys_file = os.path.join(src_dir, 'WinDivert64.sys')
-    if not (os.path.isfile(dll) and os.path.isfile(sys_file)):
-        return
-    dest_dir = os.path.join(_ROOT, 'dist', APP_BUNDLE_NAME, 'windivert')
-    os.makedirs(dest_dir, exist_ok=True)
-    for name in ('WinDivert.dll', 'WinDivert64.sys', 'WinDivert-LICENSE.txt'):
-        src = os.path.join(src_dir, name)
-        if os.path.isfile(src):
-            shutil.copy2(src, os.path.join(dest_dir, name))
-    print(f"Staged WinDivert: {dest_dir}")
-    engine = os.path.join(_ROOT, 'native', 'clumzy_engine', 'out', 'clumzy_engine.dll')
-    if os.path.isfile(engine):
-        shutil.copy2(engine, os.path.join(dest_dir, 'clumzy_engine.dll'))
-        shutil.copy2(engine, os.path.join(_ROOT, 'dist', APP_BUNDLE_NAME, 'clumzy_engine.dll'))
-        print(f"Staged clumzy_engine.dll next to WinDivert and {APP_BUNDLE_NAME}.exe")
-
-
 def build():
     system = platform.system()
     _ensure_packaged_sources_compile()
@@ -132,10 +109,6 @@ def build():
         'gui.logs_window',
         'gui.license_signin',
         'gui.advanced_lag_settings',
-        'gui.clumzy_mode_window',
-        'tools.clumzy_engine',
-        'tools.clumzy_mode_profile',
-        'tools.clumzy_hotspot_view',
     ):
         cmd.extend(['--hidden-import', _gui_mod])
     for _excl in (
@@ -157,14 +130,10 @@ def build():
         cmd.extend(['--add-data', 'exe/manuf;manuf'])
         cmd.extend(['--add-data', 'exe/zubcut_icon.png;.'])
         cmd.extend(['--add-data', 'exe/zubcut_shell.ico;.'])
-        cmd.extend(['--add-data', 'exe/clumzy-icon.ico;.'])
         cmd.extend(['--collect-data', 'certifi'])
         _ico = _windows_pyinstaller_icon_path()
         cmd.extend(['--icon', os.path.relpath(_ico, _ROOT).replace('\\', '/')])
         cmd.extend(['--uac-admin'])  # Force admin elevation prompt
-        engine = os.path.join(_ROOT, 'native', 'clumzy_engine', 'out', 'clumzy_engine.dll')
-        if os.path.isfile(engine):
-            cmd.extend(['--add-binary', engine + ';.'])
     elif system == 'Darwin':  # macOS
         cmd.extend(['--onedir', '--windowed'])
         cmd.extend(['--add-data', 'exe/manuf:manuf'])
@@ -196,7 +165,6 @@ def build():
         print()
         print("Build complete!")
         if system == 'Windows':
-            _stage_windivert_dist_if_present()
             print(f"Output: dist/{APP_BUNDLE_NAME}/{APP_BUNDLE_NAME}.exe")
         elif system == 'Darwin':
             print(f"Output: dist/{APP_BUNDLE_NAME}.app")

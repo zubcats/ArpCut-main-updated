@@ -38,16 +38,15 @@ class TestRememberKillFilter(unittest.TestCase):
     def test_write_remembered_uses_should_restore(self) -> None:
         src = load_main_window_source()
         block = methods_through('_write_remembered_killed_macs', '_device_with_plan_ip')
-        self.assertIn('should_restore_remembered_kill', block)
+        self.assertIn('use_arp_mitm', block)
         self.assertNotIn("list(self.killer.killed.keys())", block)
 
     def test_process_devices_remembered_restore_uses_full_arm(self) -> None:
         """Cold post-scan restore must not use fast_arm (silent re-arm failures)."""
         block = method_src('processDevices')
-        self.assertIn('should_restore_remembered_kill', block)
+        self.assertIn('if mac in remembered:', block)
         self.assertIn("fast_arm=False", block)
-        # LAN remember path must not force instant arm.
-        remember_chunk = block.split('should_restore_remembered_kill', 1)[1].split(
+        remember_chunk = block.split('if mac in remembered:', 1)[1].split(
             'elif self._is_ics_downstream', 1
         )[0]
         self.assertIn('fast_arm=False', remember_chunk)
@@ -143,8 +142,7 @@ class TestSingleInstanceGuard(unittest.TestCase):
         zpath = os.path.join(_SRC, 'zubcut.py')
         with open(zpath, encoding='utf-8') as f:
             zsrc = f.read()
-        self.assertIn('clumsy_settings_restart_pending', zsrc)
-        self.assertIn('duplicate_zubcut(wait_s=', zsrc)
+        self.assertIn('duplicate_zubcut()', zsrc)
         self.assertNotIn('not implemented', block.lower())
 
 

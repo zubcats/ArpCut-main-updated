@@ -56,7 +56,7 @@ class TestSettingsScrollSource(unittest.TestCase):
         self.assertIn('ifaces_for_settings_combo', src)
         block = src[
             src.index('def _finalize_settings_layout') : src.index(
-                'def _refresh_clumsy_settings_widgets'
+                'def _install_percent_keybind_row'
             )
         ]
         self.assertNotIn('setFixedSize', block)

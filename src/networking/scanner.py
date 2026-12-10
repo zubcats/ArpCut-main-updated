@@ -25,7 +25,6 @@ from networking.device_table import (
     phantom_favorite_should_skip,
     sync_device_table,
 )
-from tools.clumsy_inline import clumsy_mode_enabled
 from tools.utils import *
 from tools.utils import (  # star-import skips private names
     _iface_live_ipv4,
@@ -323,9 +322,14 @@ class Scanner():
         Flush ARP cache
         """
         try:
-            from tools.clumsy_inline import hotspot_arp_cache_sensitive
+            from tools.windows_network_tune import hotspot_session_live
 
-            if hotspot_arp_cache_sensitive(self):
+            my = str(getattr(self, 'my_ip', None) or '')
+            if (
+                hotspot_session_live()
+                or my.startswith('192.168.137.')
+                or my.startswith('192.168.173.')
+            ):
                 return
         except Exception:
             pass
@@ -403,14 +407,8 @@ class Scanner():
                 continue
             if stale_nickname_favorite_should_skip(mac, ip, iface_ip):
                 continue
-            if not clumsy_mode_enabled():
-                try:
-                    from tools.clumsy_inline import clumsy_ics_downstream_prefix
-
-                    if str(ip).startswith(clumsy_ics_downstream_prefix()):
-                        continue
-                except Exception:
-                    pass
+            if str(ip).startswith('192.168.137.') or str(ip).startswith('192.168.173.'):
+                continue
             pk = nickname_profile_key(mac, ip)
             if not pk or pk in present_profiles:
                 continue
@@ -493,25 +491,13 @@ class Scanner():
             ics_prefix = _ics_prefix()
         except Exception:
             # Prefer live SoftAP when device_table import fails mid-scan.
-            try:
-                from tools.clumsy_inline import clumsy_ics_downstream_prefix
-
-                ics_prefix = clumsy_ics_downstream_prefix()
-            except Exception:
-                ics_prefix = '192.168.137.'
+            ics_prefix = '192.168.137.'
             _home_lan_ip_for_row = None
             _is_ics_ip = None
         for d in existing:
             mac = good_mac(d.get('mac'))
             if not mac:
                 continue
-            if clumsy_mode_enabled():
-                ip = str(d.get('ip') or '').strip()
-                if ip:
-                    pair = (ip, mac)
-                    if pair not in seen:
-                        merged_hits.append(pair)
-                        seen.add(pair)
             lan = str(d.get('lan_ip') or '').strip()
             if _home_lan_ip_for_row is not None:
                 home = _home_lan_ip_for_row(d, ics_prefix)
@@ -590,19 +576,10 @@ class Scanner():
         )
         # ICS / Clumsy: my_ip is often 192.168.137.x so perfix becomes 192.168.137 — restricting
         # ARP rows to that prefix would hide every device on the main LAN (192.168.1.x, etc.).
-        if restrict_subnet:
-            try:
-                if clumsy_mode_enabled():
-                    restrict_subnet = False
-                else:
-                    # SoftAP up (137.x / 173.x) even when Clumsy mode is off — do not
-                    # hide home-LAN ARP rows just because my_ip is the hotspot GW.
-                    from tools.clumsy_inline import victim_on_clumsy_ics_subnet
-
-                    if victim_on_clumsy_ics_subnet(my):
-                        restrict_subnet = False
-            except Exception:
-                pass
+        if restrict_subnet and (
+            my.startswith('192.168.137.') or my.startswith('192.168.173.')
+        ):
+            restrict_subnet = False
         # Prefer live prefix length over hard /24 (perfix) so /23–/22 LANs
         # still surface devices when Scapy arping falls back to the OS ARP table.
         prefix_len = 24

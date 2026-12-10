@@ -3,13 +3,6 @@ from __future__ import annotations
 
 from PyQt5.QtCore import QTimer
 
-from tools.clumsy_inline import (
-    clumsy_ics_lag_can_use_windivert,
-    clumsy_ics_resolve_victim_ip,
-    clumsy_mode_enabled,
-    clumsy_windivert_unavailable_reason,
-    victim_on_clumsy_ics_subnet,
-)
 from tools.pfctl import _is_valid_ip
 from gui.impairment_shared import (
     UI_LOG_RESTORE_FG,
@@ -700,7 +693,7 @@ class ImpairmentBlocksMixin:
         if merged:
             try:
                 plan = self._impairment_plan_for(merged)
-                if clumsy_mode_enabled() and plan.is_ics_downstream:
+                if plan.is_ics_downstream:
                     prepared = self._prepare_victim_for_impairment(merged, fast=True)
                     if isinstance(prepared, dict) and prepared:
                         merged = dict(prepared)

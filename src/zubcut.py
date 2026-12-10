@@ -467,28 +467,21 @@ if __name__ == "__main__":
     except Exception:
         pass
 
-    # Check if another instance is running
-    _dup_wait = 0.0
-    try:
-        from tools.clumsy_ics import clumsy_settings_restart_pending
-
-        if clumsy_settings_restart_pending():
-            _dup_wait = 15.0
-    except Exception:
-        _dup_wait = 0.0
-    if duplicate_zubcut(wait_s=_dup_wait):
+    if duplicate_zubcut():
         msg_box(APP_DISPLAY_NAME, f'{APP_DISPLAY_NAME} is already running!', MsgIcon.WARN, icon)
         exit(1)
 
     # Run the GUI
     migrate_settings_file()
-    if _sys.platform.startswith('win'):
-        try:
-            from tools.clumsy_ics import reset_clumsy_mode_on_startup
+    try:
+        from tools.utils_gui import import_settings_as_dict, set_settings
 
-            reset_clumsy_mode_on_startup()
-        except Exception:
-            pass
+        raw = import_settings_as_dict()
+        stash = str(raw.get('iface_before_clumsy') or '').strip()
+        if stash and raw.get('clumsy_mode'):
+            set_settings('iface', stash)
+    except Exception:
+        pass
     repair_settings()
     _validate_license_or_exit(icon)
     GUI = ZubCutApp(window_icon=icon)
@@ -564,12 +557,9 @@ if __name__ == "__main__":
         GUI.log(f'Warning: Could not initialize local devices: {e}', _UI_LOG_VICTIM_BLOCK_FG)
 
     try:
-        from tools.clumsy_inline import hotspot_arp_cache_sensitive
-
-        if not hotspot_arp_cache_sensitive(GUI.scanner):
-            GUI.scanner.flush_arp()
-    except Exception:
         GUI.scanner.flush_arp()
+    except Exception:
+        pass
 
     # On macOS/Linux when not root, avoid ARP scan (requires /dev/bpf) and use Ping scan
     try:

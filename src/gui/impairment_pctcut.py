@@ -4,11 +4,6 @@ from __future__ import annotations
 from PyQt5.QtCore import QTimer, QEventLoop
 from PyQt5.QtWidgets import QApplication
 
-from tools.clumsy_inline import (
-    clumsy_ics_lag_can_use_windivert,
-    clumsy_ics_resolve_victim_ip,
-    clumsy_windivert_unavailable_reason,
-)
 from tools.pfctl import _is_valid_ip
 from tools.utils_gui import get_settings, set_settings
 from gui.impairment_shared import (
@@ -443,9 +438,7 @@ class ImpairmentPctCutMixin:
                     if self._pctcut_start_cancelled(pct_gen):
                         return
                     self._log_mitm_arm_status(device, action='Percent Cut')
-                    resolved_ip = clumsy_ics_resolve_victim_ip(device, self.scanner) or str(
-                        device.get('ip') or ''
-                    ).strip()
+                    resolved_ip = str(device.get('ip') or '').strip()
                 if self._pctcut_start_cancelled(pct_gen):
                     self._pctcut_undo_cancelled_arm(device)
                     return

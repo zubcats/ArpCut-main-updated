@@ -134,43 +134,6 @@ def _winpcap_registry_present() -> dict[str, Any]:
     return info
 
 
-def _find_zubcut_install_dirs() -> list[str]:
-    candidates: list[str] = []
-    if getattr(sys, 'frozen', False):
-        candidates.append(os.path.dirname(sys.executable))
-    for env in ('ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'):
-        base = os.environ.get(env) or ''
-        if not base:
-            continue
-        for name in ('ZubCut', 'zubcut'):
-            p = os.path.join(base, name)
-            if os.path.isdir(p) and p not in candidates:
-                candidates.append(p)
-    return candidates
-
-
-def _windivert_files_on_disk() -> dict[str, Any]:
-    found: list[dict[str, Any]] = []
-    dirs = _find_zubcut_install_dirs()
-    for base in dirs:
-        wd = os.path.join(base, 'windivert')
-        dll = os.path.join(wd, 'WinDivert.dll')
-        sysf = os.path.join(wd, 'WinDivert64.sys')
-        found.append(
-            {
-                'dir': wd,
-                'dll': os.path.isfile(dll),
-                'sys': os.path.isfile(sysf),
-                'complete': os.path.isfile(dll) and os.path.isfile(sysf),
-            }
-        )
-    return {
-        'install_dirs_checked': dirs,
-        'bundles': found,
-        'any_complete': any(b.get('complete') for b in found),
-    }
-
-
 def parse_ipconfig_windows(text: str) -> list[dict[str, str]]:
     """Extract adapter name + IPv4 from Windows ipconfig output."""
     out: list[dict[str, str]] = []
@@ -296,8 +259,6 @@ def collect_report(
             'iface_saved': saved_iface or None,
             'nickname_last_ip': nickname_last,
             'nicknames': nicknames,
-            'clumsy_mode': bool(raw.get('clumsy_mode')),
-            'clumsy_topology': str(raw.get('clumsy_topology') or '') or None,
             'count': raw.get('count'),
             'threads': raw.get('threads'),
         }
@@ -617,97 +578,6 @@ def collect_report(
             fw_sec['error'] = str(exc)
     report['sections']['firewall'] = fw_sec
 
-    # --- Clumsy / ICS / WinDivert ---
-    clumsy_sec: dict[str, Any] = {
-        'mode_enabled': bool(settings_sec.get('clumsy_mode')),
-        'topology_setting': settings_sec.get('clumsy_topology'),
-        'hotspot_137_visible': bool(os_net.get('has_ics_hotspot_137')),
-    }
-    wd_sec: dict[str, Any] = _windivert_files_on_disk()
-    if sys.platform.startswith('win'):
-        try:
-            from tools.clumsy_inline import (
-                windivert_bundled_next_to_app,
-                windivert_app_dir,
-                clumsy_bundle_offered,
-                clumsy_runtime_ready,
-            )
-            from tools.clumsy_ics import read_clumsy_ics_state
-
-            wd_sec['runtime_bundle_dir'] = windivert_app_dir()
-            wd_sec['runtime_bundle_complete'] = bool(windivert_bundled_next_to_app())
-            clumsy_sec['bundle_offered'] = bool(clumsy_bundle_offered())
-            clumsy_sec['runtime_ready'] = bool(clumsy_runtime_ready())
-            state = read_clumsy_ics_state() or {}
-            clumsy_sec['ics_state'] = {
-                'downstream_ipv4': state.get('downstream_ipv4'),
-                'downstream_name': state.get('downstream_name'),
-                'downstream_prefix': state.get('downstream_prefix'),
-                'topology': state.get('topology') or state.get('path'),
-            }
-        except Exception as exc:
-            wd_sec['error'] = str(exc)
-            clumsy_sec['error'] = str(exc)
-
-        if clumsy_sec.get('mode_enabled') and not wd_sec.get('any_complete') and not wd_sec.get(
-            'runtime_bundle_complete'
-        ):
-            _add_issue(
-                report,
-                'critical',
-                'windivert_missing',
-                'Clumsy mode is ON but WinDivert.dll/sys were not found under ZubCut\\windivert. '
-                'Reinstall ZubCut with "Clumsy mode" checked.',
-            )
-        if clumsy_sec.get('mode_enabled') and not clumsy_sec.get('hotspot_137_visible'):
-            _add_issue(
-                report,
-                'warn',
-                'no_hotspot_subnet',
-                'Clumsy mode is ON but no 192.168.137.x adapter is visible. '
-                'Turn Mobile Hotspot ON (or use Ethernet-console topology), wait for 192.168.137.1, rescan.',
-            )
-
-        # Live WinDivertOpen probe when we have a victim IP and admin.
-        probe_ip = ''
-        for ip in victim_ips_list[:8]:
-            if str(ip).startswith('192.168.137.') and ip.endswith('.1') is False:
-                probe_ip = ip
-                break
-        if not probe_ip and victim_ips_list:
-            probe_ip = victim_ips_list[0]
-        if not probe_ip and clumsy_sec.get('hotspot_137_visible'):
-            probe_ip = '192.168.137.2'
-        wd_sec['probe_ip'] = probe_ip or None
-        if report['admin'] and probe_ip and (
-            wd_sec.get('any_complete') or wd_sec.get('runtime_bundle_complete')
-        ):
-            try:
-                from tools.ics_windivert_shaper import probe_windivert_for_victim
-
-                ok, msg = probe_windivert_for_victim(probe_ip)
-                wd_sec['open_probe_ok'] = bool(ok)
-                wd_sec['open_probe_detail'] = msg
-                if not ok:
-                    _add_issue(
-                        report,
-                        'critical',
-                        'windivert_open_failed',
-                        f'WinDivert open failed for {probe_ip}: {msg}',
-                    )
-            except Exception as exc:
-                wd_sec['open_probe_error'] = str(exc)
-        elif clumsy_sec.get('mode_enabled') and not report['admin']:
-            _add_issue(
-                report,
-                'warn',
-                'windivert_probe_skipped',
-                'Skipped WinDivert open probe — re-run as Administrator.',
-            )
-
-    report['sections']['clumsy'] = clumsy_sec
-    report['sections']['windivert'] = wd_sec
-
     # --- Capture probe (Npcap sniff + forwarder) ---
     cap_sec: dict[str, Any] = {'skipped': skip_capture}
     if not skip_capture and saved_face is not None and report['admin']:
@@ -792,11 +662,7 @@ def collect_report(
         recs.append(
             'Restart ZubCut as Administrator — stale IP forwarding is cleared automatically on launch.'
         )
-    if clumsy_sec.get('mode_enabled') and not clumsy_sec.get('hotspot_137_visible'):
-        recs.append('For Clumsy: enable Mobile Hotspot, wait for 192.168.137.1, put PS5 on the hotspot Wi‑Fi, rescan.')
-    if any(i.get('code') == 'windivert_missing' for i in report['issues']):
-        recs.append('Reinstall ZubCut and keep "Clumsy mode" checked so WinDivert is installed.')
-    if iface_sec.get('saved_iface', {}).get('wireless') and not clumsy_sec.get('mode_enabled'):
+    if iface_sec.get('saved_iface', {}).get('wireless'):
         recs.append(
             'PC adapter is Wi‑Fi — confirm Settings/saved NIC matches the live router path '
             '(Me row IP == ipconfig), then rescan and Kill the live PS5 row.'
@@ -837,16 +703,6 @@ def _build_summary_lines(report: dict[str, Any]) -> list[str]:
     if not cap.get('skipped') and admin:
         lines.append(f"[{'PASS' if cap.get('sniffer_ok') else 'FAIL'}] Npcap sniffer")
         lines.append(f"[{'PASS' if cap.get('l2_ok') else 'FAIL'}] Npcap L2 send")
-    clumsy = sec.get('clumsy') or {}
-    lines.append(f"[{'ON' if clumsy.get('mode_enabled') else 'OFF'}] Clumsy mode setting")
-    lines.append(
-        f"[{'PASS' if clumsy.get('hotspot_137_visible') else 'WARN'}] Hotspot 192.168.137.x visible"
-    )
-    wd = sec.get('windivert') or {}
-    wd_ok = bool(wd.get('any_complete') or wd.get('runtime_bundle_complete'))
-    lines.append(f"[{'PASS' if wd_ok else 'WARN'}] WinDivert bundle on disk")
-    if 'open_probe_ok' in wd:
-        lines.append(f"[{'PASS' if wd.get('open_probe_ok') else 'FAIL'}] WinDivert open probe")
     victims = sec.get('victims') or []
     live_victims = [v for v in victims if isinstance(v, dict) and v.get('mitm_live_ok')]
     if victims:
@@ -904,8 +760,6 @@ def format_text_report(report: dict[str, Any]) -> str:
     settings = report.get('sections', {}).get('settings', {})
     lines.append('--- ZubCut settings ---')
     lines.append(f"  saved adapter: {settings.get('iface_saved') or '(not set)'}")
-    lines.append(f"  clumsy_mode: {settings.get('clumsy_mode')}")
-    lines.append(f"  clumsy_topology: {settings.get('clumsy_topology')}")
     lines.append(f"  device count / threads: {settings.get('count')} / {settings.get('threads')}")
     if settings.get('nicknames'):
         lines.append(f"  nicknames: {json.dumps(settings.get('nicknames'), ensure_ascii=False)}")
@@ -980,35 +834,6 @@ def format_text_report(report: dict[str, Any]) -> str:
     cap = report.get('sections', {}).get('capture_probe', {})
     if not cap.get('skipped'):
         lines.append(f"  sniffer test: {cap.get('sniffer_ok')}   L2 send test: {cap.get('l2_ok')}")
-    lines.append('')
-
-    clumsy = report.get('sections', {}).get('clumsy', {})
-    lines.append('--- Clumsy / Hotspot ---')
-    lines.append(f"  mode enabled: {clumsy.get('mode_enabled')}")
-    lines.append(f"  topology setting: {clumsy.get('topology_setting')}")
-    lines.append(f"  hotspot 137 visible: {clumsy.get('hotspot_137_visible')}")
-    lines.append(f"  runtime ready: {clumsy.get('runtime_ready')}")
-    ics = clumsy.get('ics_state') or {}
-    if ics:
-        lines.append(
-            f"  ics state: down={ics.get('downstream_ipv4')} "
-            f"name={ics.get('downstream_name')} topo={ics.get('topology')}"
-        )
-    lines.append('')
-
-    wd = report.get('sections', {}).get('windivert', {})
-    lines.append('--- WinDivert ---')
-    lines.append(f"  any bundle complete: {wd.get('any_complete') or wd.get('runtime_bundle_complete')}")
-    for b in wd.get('bundles') or []:
-        lines.append(
-            f"  {b.get('dir')}: dll={b.get('dll')} sys={b.get('sys')} complete={b.get('complete')}"
-        )
-    if wd.get('probe_ip'):
-        lines.append(f"  open probe IP: {wd.get('probe_ip')}")
-    if 'open_probe_ok' in wd:
-        lines.append(f"  open probe: {wd.get('open_probe_ok')} — {wd.get('open_probe_detail')}")
-    if wd.get('open_probe_error'):
-        lines.append(f"  open probe error: {wd.get('open_probe_error')}")
     lines.append('')
 
     lines.append('=' * 72)

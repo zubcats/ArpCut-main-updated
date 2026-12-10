@@ -7,11 +7,6 @@ import time
 
 from PyQt5.QtCore import QElapsedTimer, QEventLoop, QTimer
 
-from tools.clumsy_inline import (
-    clumsy_ics_resolve_victim_ip,
-    clumsy_windivert_unavailable_reason,
-    use_windivert_for_advanced_ics_shaping,
-)
 from tools.crash_feedback import safe_daemon_target
 from tools.pfctl import _is_valid_ip, unblock_ip
 from tools.utils_gui import get_settings
@@ -348,12 +343,11 @@ class ImpairmentMitmMixin:
             self._schedule_npcap_prewarm('lan_warm')
             # Seal kernel forwarding during warm-up (non-blocking) so Kill's first
             # click does not race a multi-second per-iface netsh drain.
-            # Skip when Clumsy/ICS is on — hotspot path may need forwarding enabled.
             if sys.platform.startswith('win'):
                 try:
-                    from tools.clumsy_inline import ics_forwarding_must_stay_on
+                    from tools.windows_network_tune import hotspot_session_live
 
-                    if not ics_forwarding_must_stay_on():
+                    if not hotspot_session_live():
                         from networking.killer import disable_ip_forwarding
 
                         disable_ip_forwarding(
@@ -1921,7 +1915,7 @@ class ImpairmentMitmMixin:
             self._refresh_advanced_lag_mitm_if_visible()
             return
 
-        use_wd = use_windivert_for_advanced_ics_shaping(self.scanner, device)
+        use_wd = False
         if sched_tick and self.mitm_shaping_active and prev_sm == mac and shaping_mac == mac:
             if self._mitm_adv_apply_sched_tick(
                 device,
@@ -1975,7 +1969,6 @@ class ImpairmentMitmMixin:
 
         use_forwarder = True
         self._mitm_shaping_backend = None
-        from tools.ics_windivert_shaper import IcsWinDivertShaper
 
         if use_wd:
             if mac in self.killer.killed:
@@ -2059,9 +2052,7 @@ class ImpairmentMitmMixin:
                 device.get('ip') or ''
             ).strip()
         else:
-            resolved_ip = clumsy_ics_resolve_victim_ip(device, self.scanner) or str(
-                device.get('ip') or ''
-            ).strip()
+            resolved_ip = str(device.get('ip') or '').strip()
         self.mitm_shaping_active = True
         self.mitm_shaping_mac = mac
         self.mitm_shaping_device_ip = resolved_ip

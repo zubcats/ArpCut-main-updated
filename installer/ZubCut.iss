@@ -44,8 +44,6 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-; Default is checked (omit Flags: unchecked). "checked" is not a valid [Tasks] flag in Inno Setup.
-Name: "clumsymode"; Description: "Clumzy Mode (Clumzy engine + WinDivert for PC Mobile Hotspot)"; GroupDescription: "Optional:"; Flags: unchecked
 
 ; Onedir replace is handled in [Code] PrepareToInstall (wait for ZubCut.exe to exit,
 ; rename _internal → backup, restore if python311.dll is missing after copy).
@@ -56,13 +54,6 @@ Name: "clumsymode"; Description: "Clumzy Mode (Clumzy engine + WinDivert for PC 
 Source: "..\dist\{#MyAppName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Bundle Npcap installer with setup. Place this file at installer\npcap-1.87.exe before compiling.
 Source: "..\installer\{#NpcapInstallerName}"; DestDir: "{tmp}"; Flags: deleteafterinstall ignoreversion skipifsourcedoesntexist
-; WinDivert 2.x: run installer\fetch_windivert.ps1 before compile (required — ISCC fails if missing).
-; Installed only when the Clumzy mode task is selected (checked by default).
-Source: "..\installer\windivert\WinDivert.dll"; DestDir: "{app}\windivert"; Tasks: clumsymode; Flags: ignoreversion
-Source: "..\installer\windivert\WinDivert64.sys"; DestDir: "{app}\windivert"; Tasks: clumsymode; Flags: ignoreversion
-Source: "..\installer\windivert\WinDivert-LICENSE.txt"; DestDir: "{app}\windivert"; Tasks: clumsymode; Flags: ignoreversion skipifsourcedoesntexist
-Source: "..\native\clumzy_engine\out\clumzy_engine.dll"; DestDir: "{app}"; Tasks: clumsymode; Flags: ignoreversion skipifsourcedoesntexist
-Source: "..\native\clumzy_engine\out\clumzy_engine.dll"; DestDir: "{app}\windivert"; Tasks: clumsymode; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
@@ -336,56 +327,6 @@ begin
     Log('Npcap installer finished with exit code ' + IntToStr(ResultCode) + '.');
 end;
 
-function WinDivertDllInstalled: Boolean;
-begin
-  Result := FileExists(ExpandConstant('{app}\windivert\WinDivert.dll'));
-end;
-
-function WinDivertSysInstalled: Boolean;
-begin
-  Result := FileExists(ExpandConstant('{app}\windivert\WinDivert64.sys'));
-end;
-
-function ClumsyModeTaskSelected: Boolean;
-begin
-  Result := WizardIsTaskSelected('clumsymode');
-end;
-
-procedure EnsureWinDivertInstalledForClumsy();
-begin
-  if not ClumsyModeTaskSelected() then
-    Exit;
-  if WinDivertDllInstalled() and WinDivertSysInstalled() then
-  begin
-    Log('WinDivert installed under {app}\windivert');
-    Exit;
-  end;
-  Log('Clumzy mode selected but WinDivert files missing under {app}\windivert');
-  MsgBox(
-    'Clumzy mode was selected, but WinDivert could not be installed.' + #13#10 + #13#10 +
-    'Expected under:' + #13#10 +
-    '  ' + ExpandConstant('{app}\windivert\') + #13#10 + #13#10 +
-    'Re-download ZubCut from the official build, keep "Clumzy mode" checked, and run setup as Administrator.',
-    mbError,
-    MB_OK);
-end;
-
-procedure MaybeWriteClumsyBundleFlag();
-var
-  FlagPath: String;
-begin
-  if not ClumsyModeTaskSelected() then
-    Exit;
-  if not (WinDivertDllInstalled() and WinDivertSysInstalled()) then
-  begin
-    Log('Skipping clumsy_mode_bundle.flag — WinDivert not installed.');
-    Exit;
-  end;
-  FlagPath := ExpandConstant('{app}\clumsy_mode_bundle.flag');
-  SaveStringToFile(FlagPath, '1', False);
-  Log('Wrote Clumsy bundle marker: ' + FlagPath);
-end;
-
 procedure AddDefenderExclusionForApp;
 var
   ResultCode: Integer;
@@ -425,8 +366,6 @@ begin
     DiscardInternalBackup;
     UninstallWinPcapIfPresent();
     InstallNpcapIfMissing();
-    EnsureWinDivertInstalledForClumsy();
-    MaybeWriteClumsyBundleFlag();
     AddDefenderExclusionForApp();
   end;
 end;

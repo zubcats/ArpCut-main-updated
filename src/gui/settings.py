@@ -194,7 +194,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._fix_network_interface_combo()
         self._install_percent_keybind_row()
         self._install_trickle_keybind_row()
-        self._install_clumsy_controls()
         if _normalized_update_channel_setting() in ('main', 'experimental'):
             self.btnLicenseSignIn = QPushButton('Sign in or change license…', self.centralwidget)
             self.btnLicenseSignIn.setObjectName('btnLicenseSignIn')
@@ -219,14 +218,11 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self._update_published_label = ''
         self._update_available = False
         self._update_banner_poll_thread = None
-        self._clumsy_widgets_sig = None
         self._layout_size_locked = False
         self.btnUpdate.setText(self._update_button_text())
         self._sync_update_button_tooltip()
         # Defer first HEAD check so it does not run synchronously during main window construction.
         QTimer.singleShot(0, self._schedule_update_banner_refresh)
-        QTimer.singleShot(0, self._refresh_clumsy_settings_widgets)
-        QTimer.singleShot(0, self._apply_clumzy_unavailable_controls)
         self.chkAutoupdate.setToolTip(
             'Automatic startup updates are not used. Use Install Latest Build below when you want to update.'
         )
@@ -239,11 +235,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         setup_frameless_main_window(self, self.windowTitle(), self.icon, maximizable=False)
         register_window_surface_effects(self)
         QTimer.singleShot(0, self._finalize_settings_layout)
-
-    def _install_clumsy_controls(self):
-        """Clumzy Mode is removed. Regular Settings stay on the home-LAN window."""
-        return
-
 
     def _fix_network_interface_combo(self) -> None:
         """Visible adapter list — combo popups fail in this frameless + scroll window."""
@@ -286,7 +277,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         gb.setMinimumHeight(max(168, gb.minimumHeight()))
 
     def _relayout_misc_group(self) -> None:
-        """Misc. group was a fixed-size child widget in ui_settings; expand for Clumsy rows."""
+        """Misc. group was a fixed-size child widget in ui_settings."""
         gb = self.groupBox_3
         inner = self.gridLayoutWidget_2
         inner.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Minimum)
@@ -397,7 +388,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
             return 900
 
     def _finalize_settings_layout(self, *, force: bool = False) -> None:
-        """Size the window after Clumsy rows are in the layout; never taller than the screen."""
+        """Size the window to the layout; never taller than the screen."""
         if not force and getattr(self, '_layout_size_locked', False):
             return
         if not getattr(self, '_settings_scroll_installed', False):
@@ -413,13 +404,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self.setMaximumSize(16777215, max(target_h, self._settings_available_height()))
         self.resize(max(min_w, self.width() or min_w), target_h)
         self._layout_size_locked = True
-
-    def _refresh_clumsy_settings_widgets(self):
-        return
-
-    def _apply_clumzy_unavailable_controls(self) -> None:
-        return
-
 
     def _install_percent_keybind_row(self):
         self.labelKeyPctCut = QLabel('Percent Cut toggle (main window)', self.groupBox_keys)
@@ -455,9 +439,7 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
     def showEvent(self, event):
         super().showEvent(event)
         try:
-            if getattr(self, 'app', None) is not None and not getattr(
-                self.app, 'clumzy_mode_shell', False
-            ):
+            if getattr(self, 'app', None) is not None:
                 self.app._reconcile_network_adapter(log=False)
         except Exception:
             pass
@@ -468,8 +450,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
             self._load_interfaces_foreground()
         elif self.comboInterface.count() == 0:
             self._load_interfaces_background()
-        self._refresh_clumsy_settings_widgets()
-        self._apply_clumzy_unavailable_controls()
         self._finalize_settings_layout()
         self._schedule_update_banner_refresh()
         el = getattr(self, 'app', None)
@@ -546,11 +526,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
             except (TypeError, ValueError):
                 traffic_pct = 50
 
-        try:
-            iface_stash = str(get_settings('iface_before_clumsy') or '')
-        except Exception:
-            iface_stash = ''
-
         set_settings_many(
             {
                 'count': count,
@@ -561,7 +536,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 'autoupdate': is_autoupdate,
                 'threads': threads,
                 'iface': iface,
-                'iface_before_clumsy': iface_stash,
                 'nicknames': nicknames.nicknames_database,
                 'key_kill': k_kill,
                 'key_lag': k_lag,
@@ -571,24 +545,8 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
                 'show_scan_mac_column': show_mac,
                 'show_scan_vendor_column': show_ven,
                 'traffic_percent': traffic_pct,
-                'clumsy_mode': False,
             }
         )
-
-        if getattr(self.app, 'clumzy_mode_shell', False):
-            if hasattr(self.app, 'refresh_keyboard_shortcuts_from_settings'):
-                try:
-                    self.app.refresh_keyboard_shortcuts_from_settings()
-                except Exception:
-                    pass
-            if not silent_apply:
-                MsgType.INFO(
-                    self,
-                    'Apply Settings',
-                    'New settings have been applied.',
-                )
-            self.close()
-            return
 
         old_iface = self.app.scanner.iface.name
         
@@ -766,9 +724,6 @@ class Settings(FramelessResizableMixin, QMainWindow, Ui_MainWindow):
         self.keySeqDupe.setKeySequence(keyseq_from_setting(s.get('key_dupe'), Qt.Key_P))
         self.keySeqPctCut.setKeySequence(keyseq_from_setting(s.get('key_pctcut'), Qt.Key_K))
         self.keySeqTrickle.setKeySequence(keyseq_from_setting(s.get('key_trickle'), Qt.Key_T))
-
-        self._refresh_clumsy_settings_widgets()
-        self._apply_clumzy_unavailable_controls()
 
         self._apply_keybind_section_fonts()
         self.setStyleSheet(zubcut_dark_stylesheet())

@@ -45,11 +45,9 @@ class TestLagInstantPreblock(unittest.TestCase):
         self.assertIn("_schedule_impairment_stack_warm('post_scan')", src)
         self.assertIn('_on_app_state_for_impairment_warm', src)
 
-    def test_ics_context_skips_bind_when_warm(self) -> None:
-        src = self._main_py()
+    def test_ics_context_returns_the_device(self) -> None:
         ctx = methods_through('_prepare_ics_victim_context', '_prepare_victim_for_impairment')
-        self.assertIn('_ics_stack_is_warm()', ctx)
-        self.assertIn('if not warm:', ctx)
+        self.assertIn('_device_with_plan_ip', ctx)
 
     def test_deferred_ics_skips_full_arm_when_preblocked(self) -> None:
         src = self._main_py()
@@ -67,8 +65,6 @@ class TestLagInstantPreblock(unittest.TestCase):
         self.assertIn('def _lan_mitm_stack_is_warm', src)
         warm = methods_through('_warm_impairment_stack', '_start_impairment_warm_on_reactivate')
         self.assertIn('_warm_lan_mitm_stack()', warm)
-        self.assertIn('prewarm_windivert_driver', warm)
-        self.assertIn('zubcut-windivert-prewarm', warm)
 
     def test_unified_flow_preblock_helper(self) -> None:
         src = self._main_py()
@@ -123,12 +119,9 @@ class TestLagInstantPreblock(unittest.TestCase):
         self.assertIn('if lan_preblocked:', lan_arm)
         self.assertIn('reassert_poison', lan_arm)
 
-    def test_ensure_gate_fast_path_before_prep(self) -> None:
-        src = self._main_py()
-        gate_fn = methods_through('_ensure_ics_lag_gate', '_apply_ics_client_block')
-        prep_idx = gate_fn.index('_prepare_victim_for_impairment')
-        fast_idx = gate_fn.index('ip_quick')
-        self.assertLess(fast_idx, prep_idx)
+    def test_ensure_gate_does_not_open(self) -> None:
+        gate_fn = methods_through('_ensure_ics_lag_gate', '_ics_apply_percent_cut_windivert')
+        self.assertIn('return False', gate_fn)
 
 
 if __name__ == '__main__':

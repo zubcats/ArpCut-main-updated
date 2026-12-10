@@ -1,23 +1,42 @@
 """Victim/plan helpers for impairment flows (extracted from MainWindow)."""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from networking.nicknames import parse_nickname_profile_key
-from tools.clumsy_inline import clumsy_ics_resolve_victim_ip, clumsy_mode_enabled
-from tools.ics_impairment_policy import (
-    classify_device_impairment,
-    device_row_for_impairment,
-    impairment_status_line,
-    should_restore_remembered_kill,
-)
 from tools.pfctl import _is_valid_ip
 from tools.utils_gui import set_settings
 from gui.impairment_shared import UI_LOG_RESTORE_FG, UI_LOG_VICTIM_BLOCK_FG
 
 
+@dataclass(frozen=True)
+class _LanPlan:
+    table_ip: str = ''
+    resolved_ip: str = ''
+    path: str = 'regular'
+    downstream_prefix: str = ''
+    use_windivert: bool = False
+    use_arp_mitm: bool = True
+    use_block_ip: bool = True
+    use_mitm_forwarder: bool = True
+    windivert_ready: bool = False
+
+    @property
+    def is_ics_downstream(self) -> bool:
+        return False
+
+
+def _lan_plan(device) -> _LanPlan:
+    ip = ''
+    if isinstance(device, dict):
+        ip = str(device.get('ip') or '').strip()
+    return _LanPlan(table_ip=ip, resolved_ip=ip)
+
+
 class ImpairmentPlanMixin:
     def _impairment_plan_for(self, device):
-        """Classify how Kill/Lag/Dupe/Cut/Advanced should affect this device (fresh each call)."""
-        return classify_device_impairment(device, self.scanner)
+        """Home-LAN plan for Kill/Lag/Dupe/Cut/Advanced."""
+        return _lan_plan(device)
 
 
     def _uses_windivert(self, device) -> bool:
@@ -31,7 +50,10 @@ class ImpairmentPlanMixin:
     def _victim_row(self, device, plan=None, *, lag=False, dupe=False, pctcut=False, mitmshape=False):
         """Resolved device row + plan (single entry point for victim IP)."""
         plan = plan or self._impairment_plan_for(device)
-        row = device_row_for_impairment(device, self.scanner, plan)
+        row = dict(device) if isinstance(device, dict) else {}
+        resolved = str(getattr(plan, 'resolved_ip', '') or row.get('ip') or '').strip()
+        if resolved:
+            row['ip'] = resolved
         ip = self._flow_stable_victim_ip(
             row, lag=lag, dupe=dupe, pctcut=pctcut, mitmshape=mitmshape
         )
@@ -50,7 +72,7 @@ class ImpairmentPlanMixin:
         for mac, entry in list((self.killer.killed or {}).items()):
             device = entry if isinstance(entry, dict) else {'mac': mac}
             try:
-                if should_restore_remembered_kill(device, self.scanner):
+                if self._impairment_plan_for(device).use_arp_mitm:
                     kept.append(mac)
             except Exception:
                 continue
@@ -61,9 +83,12 @@ class ImpairmentPlanMixin:
         """Return device dict with resolved IP for the active impairment path."""
         if not isinstance(device, dict):
             return device
-        return device_row_for_impairment(
-            device, self.scanner, self._impairment_plan_for(device)
-        )
+        plan = self._impairment_plan_for(device)
+        row = dict(device)
+        ip = str(plan.resolved_ip or row.get('ip') or '').strip()
+        if ip:
+            row['ip'] = ip
+        return row
 
 
     def _refresh_selected_device_impairment_plan(self) -> None:
@@ -80,8 +105,7 @@ class ImpairmentPlanMixin:
         self._selected_impairment_mac = mac
         self._selected_impairment_plan = plan
         if mac != prev_mac or plan.path != prev_path:
-            if clumsy_mode_enabled():
-                self.log(impairment_status_line(plan), UI_LOG_RESTORE_FG)
+            return
 
 
     def _killed_profile_key(self, device) -> str:
@@ -246,7 +270,6 @@ class ImpairmentPlanMixin:
         for raw in (
             dev.get('ip'),
             self._flow_stable_victim_ip(dev),
-            clumsy_ics_resolve_victim_ip(dev, self.scanner),
         ):
             s = str(raw or '').strip()
             if s and _is_valid_ip(s):
@@ -305,9 +328,7 @@ class ImpairmentPlanMixin:
             if ip:
                 return ip
         if isinstance(device, dict):
-            return clumsy_ics_resolve_victim_ip(device, self.scanner) or str(
-                device.get('ip') or ''
-            ).strip()
+            return str(device.get('ip') or '').strip()
         return ''
 
 

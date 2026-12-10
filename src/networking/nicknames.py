@@ -156,14 +156,8 @@ def record_nickname_last_ip(mac: str, ip: str) -> None:
     ip = (ip or '').strip()
     if not ip:
         return
-    try:
-        from tools.clumsy_inline import clumsy_mode_enabled, clumsy_ics_downstream_prefix
-
-        prefix = clumsy_ics_downstream_prefix()
-        if not clumsy_mode_enabled() and ip.startswith(prefix):
-            return
-    except Exception:
-        pass
+    if ip.startswith('192.168.137.') or ip.startswith('192.168.173.'):
+        return
     pk = nickname_profile_key(mac, ip)
     if not pk:
         return

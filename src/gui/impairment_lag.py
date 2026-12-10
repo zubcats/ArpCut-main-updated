@@ -6,7 +6,6 @@ import time
 from PyQt5.QtCore import QTimer
 from PyQt5.QtWidgets import QApplication
 
-from tools.clumsy_inline import clumsy_ics_lag_can_use_windivert, clumsy_ics_resolve_victim_ip
 from tools.pfctl import _is_valid_ip
 from gui.impairment_shared import (
     UI_LOG_RESTORE_FG,
@@ -175,10 +174,7 @@ class ImpairmentLagMixin:
             lan_preblocked = bool(getattr(self, '_lag_lan_preblocked', False))
             try:
                 if preblocked and self._ics_stack_is_warm():
-                    rip = (
-                        clumsy_ics_resolve_victim_ip(work_snap, self.scanner)
-                        or str(work_snap.get('ip') or '').strip()
-                    )
+                    rip = str(work_snap.get('ip') or '').strip()
                     if rip:
                         work_snap['ip'] = rip
                         self.lag_device_ip = rip
@@ -400,7 +396,7 @@ class ImpairmentLagMixin:
         return bool(
             isinstance(device, dict)
             and plan.use_windivert
-            and clumsy_ics_lag_can_use_windivert(device, self.scanner)
+            and False
         )
 
 
@@ -507,7 +503,7 @@ class ImpairmentLagMixin:
                 pass
         ip = (
             self._flow_stable_victim_ip(device, lag=True)
-            or clumsy_ics_resolve_victim_ip(device, self.scanner)
+            or str(device.get('ip') or '').strip()
             or str(device.get('ip') or '').strip()
         )
         plan = self._impairment_plan_for(device)

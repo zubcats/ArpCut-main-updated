@@ -159,21 +159,18 @@ DUMMY_IFACE = {'name': 'NULL', 'mac': GLOBAL_MAC, 'guid': 'NULL', 'ips': ['0.0.0
 HKEY_AUTOSTART_PATH = 'SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run'
 
 SETTINGS_KEYS = [
-    'count', 'autostart', 'minimized', 'remember', 'killed', 'autoupdate', 'threads', 'iface', 'iface_before_clumsy', 'nicknames',
+    'count', 'autostart', 'minimized', 'remember', 'killed', 'autoupdate', 'threads', 'iface', 'nicknames',
     'nickname_last_ip',
     'key_kill', 'key_lag', 'key_dupe', 'key_pctcut', 'key_trickle',
     'show_scan_mac_column', 'show_scan_vendor_column',
     'traffic_percent',
-    'clumsy_mode',
-    'clumsy_persist_across_restart',  # internal: keep clumsy_mode after Settings-driven restart
-    'clumsy_topology',  # legacy; last path is stored in clumsy ICS state file on enable
     'mitm_delay_up_ms',
     'mitm_delay_down_ms',
     'mitm_cap_up_mbps',
     'mitm_cap_down_mbps',
     'mitm_delay_enabled',
     'mitm_cap_enabled',
-    # Advanced Lag clumsy-style panel (mitm_adv_*); legacy mitm_* kept for migration.
+    # Advanced Lag panel (mitm_adv_*); legacy mitm_* kept for migration.
     'mitm_adv_delay_on',
     'mitm_adv_delay_in',
     'mitm_adv_delay_out',
@@ -227,10 +224,8 @@ SETTINGS_KEYS = [
 
 # key_* stored as QKeySequence PortableText (e.g. L, M, P or Ctrl+L)
 # show_scan_* default False: MAC / Vendor columns hidden until enabled (header or table context menu).
-# clumsy_mode default False; cleared on cold start (quit + relaunch), not after Settings restart.
-# iface_before_clumsy: last Settings iface before enabling Clumsy; restored when Clumsy is turned off.
-# nicknames / nickname_last_ip: keys are MAC|subnet (e.g. aa:bb:cc:dd:ee:ff|192.168.137) for per-network names.
-# mitm_*: legacy Advanced Lag keys; mitm_adv_* clumsy-style rows (caps in Mbps).
+# nicknames / nickname_last_ip: keys are MAC|subnet (e.g. aa:bb:cc:dd:ee:ff|192.168.1) for per-network names.
+# mitm_*: legacy Advanced Lag keys; mitm_adv_* rows (caps in Mbps).
 SETTINGS_VALS = [
     25,
     False,
@@ -239,7 +234,6 @@ SETTINGS_VALS = [
     [],
     True,
     12,
-    '',
     '',
     {},
     {},
@@ -251,9 +245,6 @@ SETTINGS_VALS = [
     False,
     False,
     50,
-    False,
-    False,
-    'hotspot',
     0,
     0,
     0.0,

@@ -124,10 +124,6 @@ jobs:
           print("Refreshed APP_BUILD_TIME_ISO to", build_iso, "commit", commit[:12])
           PY
 
-      - name: Build Clumzy engine DLL
-        shell: cmd
-        run: tools\build_clumzy_engine.cmd
-
       - name: Build Windows EXE (PyInstaller via build.py)
         run: python build.py
 
@@ -139,13 +135,6 @@ jobs:
 
       - name: Install Inno Setup
         run: choco install innosetup -y
-
-      - name: Bundle WinDivert for Clumsy (WinDivert 2.x x64)
-        shell: pwsh
-        run: |
-          & "${{ github.workspace }}/installer/fetch_windivert.ps1"
-          & "${{ github.workspace }}/tools/verify_windivert_bundle.ps1"
-          & "${{ github.workspace }}/tools/stage_windivert_dist.ps1"
 
       - name: Compile Windows installer
         shell: pwsh

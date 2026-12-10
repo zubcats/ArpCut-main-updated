@@ -1,6 +1,6 @@
 # ZubCut
 
-**ZubCut** is a Windows app for network testing with game consoles and other LAN devices. Scan your network and use Kill, Lag Switch, Dupe, Percent Cut, and UDP Trickle on the home LAN. Hotspot work stays in the separate Clumzy program.
+**ZubCut** is a Windows app for network testing with game consoles and other LAN devices. Scan your network and use Kill, Lag Switch, Dupe, Percent Cut, and UDP Trickle.
 
 **By [ZubOnTop](https://linktr.ee/zubcastle)** · Windows 10/11 (64-bit) · **Run as Administrator**
 
@@ -24,8 +24,7 @@ Get the latest installer from **[Releases](https://github.com/zubcats/ZubCut/rel
 
 - Windows 10 or 11, 64-bit  
 - [Npcap](https://npcap.com/) (WinPcap-compatible mode; the installer can bundle Npcap if missing)  
-- **Administrator** (required for ARP, firewall, and WinDivert)  
-- For **hotspot / Clumzy Mode**: enable Clumzy Mode in Settings (ZubCut restarts into the Clumzy engine) and keep WinDivert checked in the installer
+- **Administrator** (required for ARP and firewall)
 
 Step-by-step download: see **`HOW-TO-DOWNLOAD-INSTALLER.txt`** in the repo root.
 
@@ -49,20 +48,8 @@ Maintainers: CI workflow **Build Release** / **Build Windows installer only** pu
 | **Kill All / Unkill All** | Mass block or restore (tray menu too) |
 | **Lag Switch** | Timed block / allow cycles (direction: in, out, or both) |
 | **Dupe** | One timed burst, then full stop |
-| **Percent Cut** | Partial packet loss (byte budget on hotspot path) |
-| **Advanced Lag** | Delay, jitter, cap, loss (WinDivert on hotspot; MITM forwarder on home LAN) |
-
-### Hotspot / Clumzy Mode
-
-For **PS5 → PC Mobile Hotspot** (PC on Ethernet or Wi‑Fi upstream):
-
-1. Turn **Mobile Hotspot** on in Windows Settings.  
-2. Turn on **Clumzy Mode** in ZubCut Settings — ZubCut restarts into the Clumzy packet engine (not ARP Kill).  
-3. Connect the console to the PC hotspot SSID.  
-4. Use **Kill / Lag Switch / Dupe** — they Freeze all forwarded hotspot packets (filter `true`). The device table is display-only.  
-5. **Advanced Lag** still works; it drives Clumzy lag/drop/bandwidth modules instead of ARP MITM.
-
-On a normal **home LAN** (Clumzy Mode off), ZubCut uses **ARP MITM** and Windows firewall rules for the same buttons.
+| **Percent Cut** | Partial packet loss |
+| **Advanced Lag** | Delay, jitter, bandwidth cap, and loss |
 
 ### Other
 

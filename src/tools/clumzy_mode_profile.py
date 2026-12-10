@@ -1,4 +1,4 @@
-"""Locked Clumzy Mode packet profile (Mandy/hotspot: true + remote + Freeze)."""
+"""Locked Clumzy packet profile (hotspot: true + remote + Freeze)."""
 
 FILTER = 'true'
 # Clumzy divert.c: NetworkType == 1 is local NETWORK; anything else is NETWORK_FORWARD.

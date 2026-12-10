@@ -1,4 +1,4 @@
-"""Read-only hotspot client list for Clumzy Mode (display only, never a Kill target)."""
+"""Read-only hotspot client list for the Clumzy engine."""
 from __future__ import annotations
 
 import re

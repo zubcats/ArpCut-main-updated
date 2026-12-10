@@ -55,8 +55,6 @@ class TestFormatReport(unittest.TestCase):
                 'mitm': {},
                 'npcap': {},
                 'capture_probe': {},
-                'clumsy': {},
-                'windivert': {},
             },
             'issues': [{'severity': 'warn', 'code': 'not_admin', 'message': 'Run as admin'}],
             'recommendations': ['Run elevated'],
@@ -67,7 +65,6 @@ class TestFormatReport(unittest.TestCase):
         self.assertIn('SCREENSHOT THIS SUMMARY', text)
         self.assertIn('not_admin', text)
         self.assertIn('Run elevated', text)
-        self.assertIn('Clumsy / Hotspot', text)
 
 
 class TestSummaryBuilder(unittest.TestCase):
@@ -79,8 +76,6 @@ class TestSummaryBuilder(unittest.TestCase):
                 'npcap': {'installed': True, 'winpcap': {'uninstall_key_present': False}, 'related_programs': []},
                 'mitm': {'gateway_ip': '192.168.1.1', 'gateway_mac': 'aa:bb:cc:dd:ee:ff', 'ip_forwarding_enabled': False},
                 'capture_probe': {'skipped': True},
-                'clumsy': {'mode_enabled': False, 'hotspot_137_visible': False},
-                'windivert': {'any_complete': False},
                 'victims': [],
             },
         }
@@ -127,8 +122,8 @@ class TestCollectReportSmoke(unittest.TestCase):
         self.assertIn('sections', report)
         self.assertIn('issues', report)
         self.assertIn('summary_lines', report)
-        self.assertIn('clumsy', report['sections'])
-        self.assertIn('windivert', report['sections'])
+        self.assertIn('firewall', report['sections'])
+        self.assertIn('capture_probe', report['sections'])
 
 
 if __name__ == '__main__':
