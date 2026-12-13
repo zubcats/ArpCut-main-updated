@@ -105,7 +105,7 @@ class TestInstantFlowUi(unittest.TestCase):
         fn = method_src('_updateKillButtonState')
         fast_branch = fn[fn.index('fast: bool'): fn.index('is_active = self._kill_ui_shows_on')]
         self.assertIn('not fast', fast_branch)
-        self.assertIn('_impairment_plan_for', fast_branch)
+        self.assertNotIn('_impairment_plan_for', fast_branch)
 
     def test_advanced_lag_optimistic_before_deferred(self) -> None:
         src = self._main_py()

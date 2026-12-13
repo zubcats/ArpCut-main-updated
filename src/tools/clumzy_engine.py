@@ -1,4 +1,4 @@
-"""Load the bundled Clumzy WinDivert engine (C DLL). Used only by Clumzy Mode."""
+"""Load the Clumzy WinDivert engine (C DLL)."""
 from __future__ import annotations
 
 import ctypes

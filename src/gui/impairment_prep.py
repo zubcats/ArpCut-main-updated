@@ -7,33 +7,13 @@ import time
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QApplication
 
-from tools.clumsy_inline import (
-    apply_clumsy_ics_router_context,
-    clumsy_ics_downstream_prefix,
-    clumsy_ics_lag_can_use_windivert,
-    clumsy_mode_enabled,
-)
 from gui.impairment_shared import UI_LOG_RESTORE_FG, UI_LOG_VICTIM_BLOCK_FG
 
 
 class ImpairmentPrepMixin:
     def _ics_stack_is_warm(self) -> bool:
         """True when ICS iface/router prep ran recently (startup or wake-from-sleep)."""
-        warmed_at = float(getattr(self, '_impairment_stack_warmed_at', 0.0))
-        if warmed_at <= 0.0 or time.monotonic() - warmed_at > 300.0:
-            return False
-        if not clumsy_mode_enabled() or not sys.platform.startswith('win'):
-            return False
-        try:
-            from tools.clumsy_ics import read_clumsy_ics_state
-
-            want = str(read_clumsy_ics_state().get('downstream_name') or '').strip()
-            if not want:
-                return False
-            cur = str(getattr(self.scanner.iface, 'name', None) or '').strip()
-            return cur == want
-        except Exception:
-            return False
+        return False
 
 
     def _schedule_impairment_stack_warm(self, reason: str = 'startup') -> None:
@@ -57,42 +37,6 @@ class ImpairmentPrepMixin:
         self._impairment_warm_in_flight = True
         try:
             self._warm_lan_mitm_stack()
-            if not sys.platform.startswith('win') or not clumsy_mode_enabled():
-                return
-            from tools.clumsy_inline import (
-                clumsy_ics_downstream_ifidx,
-                clumsy_ics_upstream_ifidx,
-                sync_scanner_iface_for_ics_downstream,
-            )
-
-            sync_scanner_iface_for_ics_downstream(self.scanner)
-            prefix = clumsy_ics_downstream_prefix()
-            gw = prefix.rstrip('.') + '.1'
-            apply_clumsy_ics_router_context(self.scanner, self.killer, gw)
-            self.killer.iface = self.scanner.iface
-            clumsy_ics_downstream_ifidx()
-            clumsy_ics_upstream_ifidx()
-            probe = self._get_selected_device()
-            self._windivert_ready_cached = clumsy_ics_lag_can_use_windivert(
-                probe if isinstance(probe, dict) else {}, self.scanner
-            )
-            # Cold WinDivert open (dll copy + sc.exe repair + driver start) must not
-            # run on the first Kill click — that freezes the UI on hotspot PCs.
-            if self._windivert_ready_cached:
-                try:
-                    import threading
-
-                    from tools.crash_feedback import safe_daemon_target
-                    from tools.ics_windivert_shaper import prewarm_windivert_driver
-
-                    threading.Thread(
-                        target=safe_daemon_target(prewarm_windivert_driver),
-                        name='zubcut-windivert-prewarm',
-                        daemon=True,
-                    ).start()
-                except Exception:
-                    pass
-            self._impairment_stack_warmed_at = time.monotonic()
         except Exception:
             pass
         finally:
@@ -215,41 +159,8 @@ class ImpairmentPrepMixin:
 
 
     def _prepare_ics_victim_context(self, device) -> dict:
-        """
-        Bind the ICS downstream NIC (Mobile Hotspot / console Ethernet) and resolve
-        the live 192.168.137.x (or ICS) IP before WinDivert or ICS-ARP impairment.
-        """
         dev = self._device_with_plan_ip(dict(device) if isinstance(device, dict) else {})
-        if not isinstance(dev, dict):
-            return {}
-        from tools.clumsy_inline import (
-            apply_clumsy_ics_router_context,
-            clumsy_ics_resolve_victim_ip,
-            sync_scanner_iface_for_ics_downstream,
-        )
-
-        warm = self._ics_stack_is_warm()
-        if not warm:
-            try:
-                sync_scanner_iface_for_ics_downstream(self.scanner)
-            except Exception:
-                pass
-        plan = self._impairment_plan_for(dev)
-        rip = (
-            clumsy_ics_resolve_victim_ip(dev, self.scanner)
-            or plan.resolved_ip
-            or str(dev.get('ip') or '').strip()
-        )
-        if rip:
-            dev['ip'] = rip
-        if not warm:
-            try:
-                apply_clumsy_ics_router_context(self.scanner, self.killer, dev.get('ip'))
-            except Exception:
-                pass
-        self.killer.iface = self.scanner.iface
-        self.killer.router = getattr(self.scanner, 'router', None) or self.killer.router
-        return dev
+        return dev if isinstance(dev, dict) else {}
 
 
     def _prepare_victim_for_impairment(self, device, *, fast: bool = True) -> dict:
@@ -262,7 +173,7 @@ class ImpairmentPrepMixin:
         if not dev.get('ip'):
             return dev
         plan = self._impairment_plan_for(dev)
-        if clumsy_mode_enabled() and plan.is_ics_downstream:
+        if plan.is_ics_downstream:
             prepared = self._prepare_ics_victim_context(dev)
             return prepared if isinstance(prepared, dict) and prepared else dev
         self._ensure_network_context_for_victim(dev, fast=fast)
@@ -271,17 +182,13 @@ class ImpairmentPrepMixin:
 
     def _ensure_network_context_for_victim(self, device, *, fast: bool = True) -> bool:
         """
-        Bind scanner + killer to the NIC that routes to the victim (e.g. hotspot vs Ethernet).
-        Runtime only — does not write ``iface`` to settings (so Clumsy/victim auto-pick
-        does not replace your chosen adapter in zubcut.json).
-
-        Applies the network stack prep that Clumsy enable/repair + restart used to do
-        implicitly (ARP flush, topology refresh, Windows IP forwarding).
+        Bind scanner + killer to the NIC that routes to the victim.
+        Runtime only — does not write ``iface`` to settings.
         """
         if not device or not device.get('ip'):
             return False
         plan = self._impairment_plan_for(device)
-        if clumsy_mode_enabled() and plan.is_ics_downstream:
+        if plan.is_ics_downstream:
             try:
                 prepared = self._prepare_victim_for_impairment(device, fast=fast)
                 if isinstance(prepared, dict) and prepared:
@@ -378,11 +285,6 @@ class ImpairmentPrepMixin:
                 pass
         except Exception:
             pass
-        if clumsy_mode_enabled():
-            try:
-                apply_clumsy_ics_router_context(self.scanner, self.killer, device['ip'])
-            except Exception:
-                pass
         # Only invalidate the cached L2 socket if the iface actually changed. The
         # unconditional close here was a major Kill ON delay: Npcap/conf.L2socket()
         # reopen on Windows costs ~0.5–2 s, which fires inside the ARP worker on the

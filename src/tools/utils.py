@@ -230,17 +230,12 @@ def _iface_looks_softap(iface) -> bool:
 
 
 def _softap_bind_allowed() -> bool:
-    """LAN Kill uses the home NIC; SoftAP bind is only for Clumsy hotspot."""
-    try:
-        from tools.clumsy_inline import clumsy_mode_enabled
-
-        return bool(clumsy_mode_enabled())
-    except Exception:
-        return False
+    """LAN Kill uses the home NIC."""
+    return False
 
 
 def _ip_ok_for_bind(ip: str) -> bool:
-    """Reject leftover ICS 137/173 addresses when Clumsy mode is off."""
+    """Reject leftover SoftAP 137/173 addresses for the home-LAN bind."""
     if not _ipv4_usable_for_lan(ip):
         return False
     if _is_softap_ipv4(ip) and not _softap_bind_allowed():
@@ -324,7 +319,7 @@ def _better_iface_for_same_ip(prev, face):
 
 
 def ifaces_for_settings_combo(ifaces):
-    """Adapters shown in Settings: hide leftover hotspot NICs unless Clumsy is on."""
+    """Adapters shown in Settings: hide leftover hotspot NICs."""
     rows = list(ifaces or [])
     if not rows:
         return []
@@ -347,7 +342,7 @@ def settings_iface_picker_hint(ifaces) -> str:
         )
     return (
         'This PC’s Wi‑Fi or Ethernet. '
-        'Leftover Mobile Hotspot adapters stay hidden unless Clumzy Mode is on.'
+        'Leftover Mobile Hotspot adapters stay hidden.'
     )
 
 

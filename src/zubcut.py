@@ -467,51 +467,23 @@ if __name__ == "__main__":
     except Exception:
         pass
 
-    # Check if another instance is running
-    _dup_wait = 0.0
-    try:
-        from tools.clumsy_ics import clumsy_settings_restart_pending
-
-        if clumsy_settings_restart_pending():
-            _dup_wait = 15.0
-    except Exception:
-        _dup_wait = 0.0
-    if duplicate_zubcut(wait_s=_dup_wait):
+    if duplicate_zubcut():
         msg_box(APP_DISPLAY_NAME, f'{APP_DISPLAY_NAME} is already running!', MsgIcon.WARN, icon)
         exit(1)
 
     # Run the GUI
     migrate_settings_file()
-    if _sys.platform.startswith('win'):
-        try:
-            from tools.clumsy_ics import reset_clumsy_mode_on_startup
-
-            reset_clumsy_mode_on_startup()
-        except Exception:
-            pass
-    repair_settings()
-    _validate_license_or_exit(icon)
-    _clumzy_on = False
     try:
-        from tools.utils_gui import get_settings as _gs_mode
+        from tools.utils_gui import import_settings_as_dict, set_settings
 
-        _clumzy_on = bool(_gs_mode('clumsy_mode'))
-    except Exception:
-        _clumzy_on = False
-    try:
-        from tools.updater_core import is_thea_build
-
-        if is_thea_build():
-            _clumzy_on = False
+        raw = import_settings_as_dict()
+        stash = str(raw.get('iface_before_clumsy') or '').strip()
+        if stash and raw.get('clumsy_mode'):
+            set_settings('iface', stash)
     except Exception:
         pass
-    if _clumzy_on and _sys.platform.startswith('win'):
-        from gui.clumzy_mode_window import run_clumzy_mode
-
-        GUI = run_clumzy_mode(app, icon)
-        _start_license_runtime_validation(GUI, icon)
-        GUI.activateWindow()
-        exit(app.exec_())
+    repair_settings()
+    _validate_license_or_exit(icon)
     GUI = ZubCutApp(window_icon=icon)
     _start_license_runtime_validation(GUI, icon)
     GUI.show()
@@ -569,7 +541,7 @@ if __name__ == "__main__":
         from tools.utils_gui import is_admin as _is_admin
 
         if _is_admin():
-            GUI.log('Running as Administrator (required for Kill / Clumzy Mode).', _UI_LOG_RESTORE_FG)
+            GUI.log('Running as Administrator (required for Kill).', _UI_LOG_RESTORE_FG)
         else:
             GUI.log(
                 'Not running as Administrator — approve UAC on launch or reinstall from latest build.',
@@ -585,12 +557,9 @@ if __name__ == "__main__":
         GUI.log(f'Warning: Could not initialize local devices: {e}', _UI_LOG_VICTIM_BLOCK_FG)
 
     try:
-        from tools.clumsy_inline import hotspot_arp_cache_sensitive
-
-        if not hotspot_arp_cache_sensitive(GUI.scanner):
-            GUI.scanner.flush_arp()
-    except Exception:
         GUI.scanner.flush_arp()
+    except Exception:
+        pass
 
     # On macOS/Linux when not root, avoid ARP scan (requires /dev/bpf) and use Ping scan
     try:

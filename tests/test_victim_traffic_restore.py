@@ -25,11 +25,9 @@ class TestVictimTrafficRestore(unittest.TestCase):
         self.assertIn('def _release_victim_arp_mitm_stack', src)
         self.assertIn('def _victim_teardown_ips', src)
 
-    def test_emergency_release_detects_orphan_gate(self) -> None:
-        src = self._main_py()
-        block = methods_through('_ics_emergency_release', '_ics_teardown_gate_if_idle')
-        self.assertIn('_ics_gate_matches_device(device)', block)
-        self.assertIn('gate_live', block)
+    def test_emergency_release_is_a_no_op(self) -> None:
+        block = methods_through('_ics_emergency_release', '_clear_ics_client_block')
+        self.assertIn('return', block)
 
     def test_dupe_release_always_clears_arp_stack(self) -> None:
         src = self._main_py()
@@ -62,20 +60,10 @@ class TestVictimTrafficRestore(unittest.TestCase):
             methods_through('_release_victim_arp_mitm_stack', '_ics_gate_allow_traffic'),
         )
 
-    def test_lan_release_leaves_npcap_for_restore_pass(self) -> None:
+    def test_lan_release_unkills_on_the_home_path(self) -> None:
         fn = methods_through('_release_victim_arp_mitm_stack', '_ics_gate_allow_traffic')
-        self.assertIn('self.killer.disable_percent_cut(mac)', fn)
-        ics_at = fn.index('is_ics = self._is_ics_downstream(victim)')
-        disable_at = fn.index('disable_percent_cut')
-        self.assertLess(ics_at, disable_at)
-        self.assertIn('if is_ics:', fn[ics_at:disable_at])
-
-    def test_ics_emergency_does_not_treat_lan_killed_as_ics(self) -> None:
-        block = methods_through('_ics_emergency_release', '_ics_teardown_gate_if_idle')
-        probe = block[block.index('has_ics_state'): block.index('if not plan.is_ics_downstream')]
-        self.assertNotIn('killer.killed', probe)
-        self.assertIn('_ics_kill_profile_macs', probe)
-        self.assertIn('_ics_windivert_busy', probe)
+        self.assertIn('self.killer.unkill(victim, ics_mode=False)', fn)
+        self.assertIn('self.killer.reinforce_restore(victim, ics_mode=False)', fn)
 
     def test_kill_off_timer_does_not_reunkill(self) -> None:
         fn = method_src('_schedule_kill_off_reinforce')

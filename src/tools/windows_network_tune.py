@@ -16,6 +16,72 @@ _maintain_lock = threading.Lock()
 _maintain_last_mono = 0.0
 
 
+def _netsh_hostednetwork_started(text: str) -> bool:
+    """True when ``netsh wlan show hostednetwork`` reports the SoftAP as started."""
+    started = False
+    for raw in str(text or '').splitlines():
+        low = raw.lower()
+        if 'status' not in low and 'zustand' not in low and 'état' not in low and 'estado' not in low:
+            continue
+        if any(
+            tok in low
+            for tok in ('not started', 'stopped', 'nicht gestartet', 'arrêté', 'arrete', 'no iniciado')
+        ):
+            return False
+        if any(tok in low for tok in ('started', 'gestartet', 'démarré', 'demarre', 'iniciado')):
+            started = True
+            break
+    return started
+
+
+def _netsh_interface_has_softap_nic(text: str) -> bool:
+    """True when a connected NIC looks like Wi-Fi Direct / hosted network / LAC* SoftAP."""
+    needles = (
+        'wi-fi direct',
+        'wifi direct',
+        'hosted network',
+        'microsoft hosted',
+        'mobile hotspot',
+        'local area connection*',
+        'microsoft wi-fi direct',
+    )
+    connected_hints = ('connected', 'verbunden', 'connecté', 'conectado')
+    for raw in str(text or '').splitlines():
+        low = raw.lower()
+        if not any(h in low for h in connected_hints):
+            continue
+        if 'disconnected' in low or 'getrennt' in low or 'déconnecté' in low:
+            continue
+        if any(n in low for n in needles):
+            return True
+    return False
+
+
+def hotspot_session_live() -> bool:
+    """True when Windows Mobile Hotspot / SoftAP is actually up.
+
+    A leftover 192.168.137.1 on disconnected Wi-Fi Direct must not count.
+    """
+    if not sys.platform.startswith('win'):
+        return False
+    try:
+        from tools.utils import run_command, terminal
+
+        listing = terminal('netsh interface show interface') or ''
+        if _netsh_interface_has_softap_nic(listing):
+            return True
+        hosted = run_command(
+            ['netsh', 'wlan', 'show', 'hostednetwork'],
+            shell=False,
+            timeout=2,
+        )
+        if _netsh_hostednetwork_started(str(getattr(hosted, 'stdout', None) or '')):
+            return True
+    except Exception:
+        return False
+    return False
+
+
 def _is_admin() -> bool:
     if not sys.platform.startswith('win'):
         return False
@@ -83,18 +149,13 @@ def ensure_home_lan_mitm_forwarding_off() -> None:
     Home LAN Kill/Lag/Dupe cut requires kernel IP forwarding OFF when no forwarder owns relay.
     Replaces manual Repair-ZubCut-Home-Lan-Mitm.ps1.
 
-    Skip when Clumsy/hotspot is on: disabling IPEnableRouter + per-iface forwarding
-    drops PS5 internet while Mobile Hotspot / Sharing still look enabled.
-
-    Detect live SoftAP (192.168.137.1 / 173.1), not only the Clumsy checkbox —
-    cold start clears clumsy_mode before this runs.
+    Skip while Mobile Hotspot / SoftAP is up: disabling IPEnableRouter drops
+    clients that are still using that hotspot.
     """
     if not sys.platform.startswith('win') or not _is_admin():
         return
     try:
-        from tools.clumsy_inline import ics_forwarding_must_stay_on
-
-        if ics_forwarding_must_stay_on():
+        if hotspot_session_live():
             return
     except Exception:
         pass
@@ -234,11 +295,7 @@ def maintain_windows_capture_stack(
         pass
 
     try:
-        from tools.clumsy_inline import ics_forwarding_must_stay_on
-
-        if ics_forwarding_must_stay_on():
-            # Hotspot / ICS is live (Clumsy checkbox may be off). Do not flip
-            # forwarding, NIC power, or other bindings — that drops the PC uplink.
+        if hotspot_session_live():
             return
     except Exception:
         pass
@@ -282,9 +339,7 @@ foreach ($a in $targets) {{
     _run_powershell(ps)
     skip_aspm = False
     try:
-        from tools.clumsy_inline import ics_forwarding_must_stay_on
-
-        skip_aspm = bool(ics_forwarding_must_stay_on())
+        skip_aspm = bool(hotspot_session_live())
     except Exception:
         skip_aspm = False
     if not skip_aspm:
@@ -304,9 +359,7 @@ def schedule_windows_capture_maintenance(
 
     def _work() -> None:
         try:
-            from tools.clumsy_inline import ics_forwarding_must_stay_on
-
-            if ics_forwarding_must_stay_on():
+            if hotspot_session_live():
                 return
         except Exception:
             pass

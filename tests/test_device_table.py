@@ -46,28 +46,12 @@ class TestDeviceTable(unittest.TestCase):
             {'mac': 'aa:bb:cc:dd:ee:ff', 'ip': '192.168.1.50', 'admin': False, 'name': '-'},
             {'mac': '00:11:22:33:44:55', 'ip': '10.0.0.1', 'admin': True, 'type': 'Me'},
         ]
-        with (
-            mock.patch.object(dt, 'clumsy_mac_centric_table', return_value=True),
-            mock.patch.object(dt, '_ics_prefix', return_value='192.168.137.'),
-            mock.patch('tools.clumsy_inline.clumsy_mode_enabled', return_value=True),
-            mock.patch('tools.clumsy_inline.clumsy_runtime_ready', return_value=True),
-            mock.patch('tools.clumsy_inline.clumsy_ics_arp_ip_for_mac', return_value='192.168.137.99'),
-            mock.patch(
-                'tools.clumsy_inline.clumsy_ics_resolve_victim_ip',
-                return_value='192.168.137.99',
-            ),
-            mock.patch(
-                'tools.clumsy_inline.victim_on_clumsy_ics_subnet',
-                side_effect=lambda ip: str(ip).startswith('192.168.137.'),
-            ),
-            mock.patch('tools.clumsy_inline.detect_inline_ip', return_value=None),
-            mock.patch('networking.device_table.Nicknames') as nick_cls,
-        ):
+        with mock.patch('networking.device_table.Nicknames') as nick_cls:
             nick_cls.return_value.get_name.return_value = '-'
             dt.sync_device_table(s, allow_subnet_ping=False)
         clients = [d for d in s.devices if not d.get('admin')]
         self.assertEqual(len(clients), 1)
-        self.assertEqual(clients[0]['ip'], '192.168.137.99')
+        self.assertEqual(clients[0]['ip'], '192.168.1.50')
 
     def test_home_lan_dedupes_same_ip_prefers_arp_mac_and_nickname(self) -> None:
         s = _FakeScanner()
@@ -113,10 +97,7 @@ class TestDeviceTable(unittest.TestCase):
             },
             {'mac': '00:11:22:33:44:55', 'ip': '10.0.0.1', 'admin': True, 'type': 'Me'},
         ]
-        with (
-            mock.patch('tools.clumsy_inline.clumsy_mode_enabled', return_value=False),
-            mock.patch.object(dt, '_ics_prefix', return_value='192.168.137.'),
-        ):
+        with mock.patch.object(dt, '_ics_prefix', return_value='192.168.137.'):
             dt.revert_clients_to_home_lan_display(s)
         clients = [d for d in s.devices if not d.get('admin')]
         self.assertEqual(len(clients), 1)

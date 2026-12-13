@@ -550,11 +550,11 @@ def _iftype_for_friendly_name(name: str) -> int:
 
 
 def _lan_kill_priority_only() -> bool:
-    """True when Clumsy SoftAP may need other-NIC forwarding left alone."""
+    """True while Mobile Hotspot is up so other-NIC forwarding stays alone."""
     try:
-        from tools.clumsy_inline import ics_forwarding_must_stay_on
+        from tools.windows_network_tune import hotspot_session_live
 
-        return bool(ics_forwarding_must_stay_on())
+        return bool(hotspot_session_live())
     except Exception:
         return False
 
@@ -569,7 +569,7 @@ class Killer:
         )
         # Home-LAN Kill/Lag uses the userspace MitmForwarder. Leaving kernel
         # forwarding ON lets Windows relay redirected frames and makes Kill only
-        # partial. Clumsy/ICS enables forwarding itself when needed.
+        # partial. A live Mobile Hotspot keeps forwarding on.
         self.router = router
         self.killed = {}
         self.storage = {}
@@ -786,10 +786,6 @@ class Killer:
         """
         Rebind killer iface/router context to whatever NIC reaches victim['ip'].
         Safe no-op if already on the right interface.
-
-        On Clumsy hotspot (ICS), caller must pass refresh_router=False and set router
-        to 192.168.137.1 via apply_clumsy_ics_router_context — otherwise we pick the
-        home LAN gateway and break hotspot internet / stick ARP "on" after OFF.
         """
         ip = victim.get('ip') if isinstance(victim, dict) else None
         if not ip:
@@ -2722,36 +2718,9 @@ class Killer:
         """
         Safely unkill all devices killed previously
         """
-        try:
-            from tools.clumsy_inline import (
-                apply_clumsy_ics_router_context,
-                heal_ics_client_after_mitm,
-                victim_on_clumsy_ics_subnet,
-            )
-        except Exception:
-            apply_clumsy_ics_router_context = None
-            heal_ics_client_after_mitm = None
-            victim_on_clumsy_ics_subnet = lambda _ip: False
-
         victims = list(self.killed.values())
         for victim in victims:
-            ip = str((victim or {}).get('ip') or '').strip()
-            ics = victim_on_clumsy_ics_subnet(ip)
-            if ics and scanner is not None and apply_clumsy_ics_router_context:
-                try:
-                    apply_clumsy_ics_router_context(scanner, self, ip)
-                except Exception:
-                    pass
-            self._sync_iface_for_victim(victim, refresh_router=not ics)
-            if ics:
-                self.unkill(victim, ics_mode=True)
-                if scanner is not None and heal_ics_client_after_mitm:
-                    try:
-                        heal_ics_client_after_mitm(scanner, self, victim)
-                    except Exception:
-                        pass
-                continue
-            # Same restore path as per-device OFF (Wi‑Fi broadcast + honest hwsrc).
+            self._sync_iface_for_victim(victim, refresh_router=True)
             self.unkill(victim, ics_mode=False)
         for ip in list(self.pf_blocks):
             self._remove_pf_block(ip)
@@ -2774,11 +2743,6 @@ class Killer:
         """
         Re-kill old devices in self.storage
         """
-        try:
-            from tools.ics_impairment_policy import should_restore_remembered_kill
-        except Exception:
-            should_restore_remembered_kill = lambda _d, _s=None: True  # type: ignore
-
         for mac, old in self.storage.items():
             for new in new_devices:
                 # Update old killed with newer ip
@@ -2790,8 +2754,6 @@ class Killer:
             if old not in new_devices:
                 new_devices.append(old)
 
-            if not should_restore_remembered_kill(old):
-                continue
             self.kill(old)
 
     def one_way_kill(self, victim):
@@ -2854,12 +2816,12 @@ class Killer:
         if fw:
             fw.stop()
         # Keep kernel forwarding OFF when idle so the next Kill cannot leak through
-        # a failed disable. Never yank forwarding under Clumsy/ICS hotspot sharing.
+        # a failed disable. Never yank forwarding while Mobile Hotspot is up.
         if not self.forwarders and not self.killed:
             try:
-                from tools.clumsy_inline import ics_forwarding_must_stay_on
+                from tools.windows_network_tune import hotspot_session_live
 
-                if ics_forwarding_must_stay_on():
+                if hotspot_session_live():
                     return
             except Exception:
                 pass

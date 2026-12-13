@@ -75,12 +75,10 @@ class TestErrorCodes(unittest.TestCase):
             'ZC-NPCAP',
             'ZC-NPCAP-ADMIN',
             'ZC-FWD',
-            'ZC-WD-HVCI',
             'ZC-IPV6',
             'ZC-WPA3',
             'ZC-MLO',
             'ZC-ISOLATION',
-            'ZC-ICS',
         ):
             self.assertIn(code, ERROR_CODES)
 
@@ -231,44 +229,6 @@ class TestZubcutNpcapDllBootstrap(unittest.TestCase):
             # Ensure win path even if helper short-circuits elsewhere.
             with patch.object(utils_gui.sys, 'platform', 'win32'):
                 self.assertTrue(utils_gui.ensure_npcap_service_running())
-
-
-class TestWindivertStaleServiceRepair(unittest.TestCase):
-    def setUp(self) -> None:
-        from tools import ics_windivert_shaper as wd
-
-        # Session dedupe is process-wide; isolate each case.
-        wd._WD_SERVICE_REPAIR_DONE = False
-
-    def test_deletes_temp_image_path_even_if_file_exists(self) -> None:
-        from tools import ics_windivert_shaper as wd
-
-        want = r'C:\Program Files\ZubCut\windivert\WinDivert64.sys'
-        stale = r'C:\Users\x\AppData\Local\Temp\WinDivert\WinDivert64.sys'
-        with patch.object(wd, '_windivert_normalized_path', side_effect=lambda p: p), patch.object(
-            wd.os.path, 'isfile', side_effect=lambda p: True
-        ), patch.object(
-            wd, '_windivert_service_image_path', return_value=stale
-        ), patch.object(wd, '_windivert_sc_stop_and_delete') as delete:
-            ok, note = wd._windivert_repair_stale_service(want)
-        self.assertTrue(ok)
-        self.assertIn('removed stale', note.lower())
-        delete.assert_called_once()
-
-    def test_keeps_other_stable_driver_path(self) -> None:
-        from tools import ics_windivert_shaper as wd
-
-        want = r'C:\Program Files\ZubCut\windivert\WinDivert64.sys'
-        other = r'C:\Windows\System32\drivers\WinDivert64.sys'
-        with patch.object(wd, '_windivert_normalized_path', side_effect=lambda p: p), patch.object(
-            wd.os.path, 'isfile', side_effect=lambda p: True
-        ), patch.object(
-            wd, '_windivert_service_image_path', return_value=other
-        ), patch.object(wd, '_windivert_sc_stop_and_delete') as delete:
-            ok, note = wd._windivert_repair_stale_service(want)
-        self.assertTrue(ok)
-        self.assertIn('another valid', note.lower())
-        delete.assert_not_called()
 
 
 if __name__ == '__main__':

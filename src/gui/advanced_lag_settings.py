@@ -270,18 +270,13 @@ class AdvancedLagSettingsDialog(FramelessResizableMixin, QDialog):
         lay.setSpacing(6)
 
         main = QLabel(
-            'In Clumzy Mode these rows drive the Clumzy engine: delay is lag, loss is drop, '
-            'cap is bandwidth. Jitter is extra lag (Clumzy has no separate jitter module). '
-            'Each row can have its own timer and Repeat. Nothing applies until the victim toggle is on.',
+            'Delay, jitter, bandwidth cap, and loss. Each row can have its own timer and Repeat. '
+            'Nothing applies until the victim toggle is on.',
             wrap,
         )
         main.setWordWrap(True)
         main.setStyleSheet('color: #c5c5c5; font-size: 11px; background-color: #000000;')
         lay.addWidget(main)
-
-        self._lbl_clumsy_status = QLabel(wrap)
-        self._lbl_clumsy_status.setWordWrap(True)
-        lay.addWidget(self._lbl_clumsy_status)
         return wrap
 
     def _mitm_toggle(self, parent: QWidget, tooltip: str = '') -> QPushButton:
@@ -761,7 +756,7 @@ class AdvancedLagSettingsDialog(FramelessResizableMixin, QDialog):
         grid.addWidget(self._center_cell(par, spin_timer_runs), row, 8)
 
     def _mitm_impairments_section(self, parent: QWidget) -> QGroupBox:
-        box = QGroupBox('Impairments (clumsy-style)', parent)
+        box = QGroupBox('Impairments', parent)
         _section_font(box)
         inner = QVBoxLayout(box)
         inner.setContentsMargins(12, 10, 12, 12)
@@ -1139,42 +1134,4 @@ class AdvancedLagSettingsDialog(FramelessResizableMixin, QDialog):
         return box
 
     def _refresh_clumsy_status(self):
-        if self._lbl_clumsy_status is None:
-            return
-        if not sys.platform.startswith('win'):
-            self._lbl_clumsy_status.setText('Clumzy Mode is only available on Windows.')
-            self._lbl_clumsy_status.setStyleSheet('color: #9a9a9a; font-size: 11px; background-color: #000000;')
-            return
-        try:
-            from tools.clumsy_inline import (
-                clumsy_bundle_offered,
-                clumsy_mode_enabled,
-                clumsy_runtime_ready,
-                windivert_driver_installed,
-            )
-        except Exception:
-            self._lbl_clumsy_status.setText('Could not read Clumzy Mode status.')
-            self._lbl_clumsy_status.setStyleSheet('color: #c9a227; font-size: 11px; background-color: #000000;')
-            return
-        mode = clumsy_mode_enabled()
-        bundle = clumsy_bundle_offered()
-        driver = windivert_driver_installed()
-        ready = clumsy_runtime_ready()
-        lines = [
-            f'Clumzy Mode (Settings): {"on" if mode else "off"}',
-            f'WinDivert driver: {"present" if driver else "missing"}',
-        ]
-        if getattr(self.app, 'clumzy_mode_shell', False):
-            lines.append('Clumzy engine: Kill / Lag Switch / Dupe use Freeze on all forwarded hotspot packets.')
-            lines.append('Advanced Lag maps delay/loss/cap/jitter onto Clumzy modules (not ARP MITM).')
-        else:
-            if getattr(sys, 'frozen', False):
-                lines.append(f'Portable Clumzy bundle flag: {"yes" if bundle else "no"}')
-            lines.append(f'Ready for inline ICS row: {"yes" if ready and mode else "no"}')
-        self._lbl_clumsy_status.setText('\n'.join(lines))
-        if mode and ready:
-            self._lbl_clumsy_status.setStyleSheet('color: #8fbcbb; font-size: 11px; background-color: #000000;')
-        elif mode and not ready:
-            self._lbl_clumsy_status.setStyleSheet('color: #c9a227; font-size: 11px; background-color: #000000;')
-        else:
-            self._lbl_clumsy_status.setStyleSheet('color: #9a9a9a; font-size: 11px; background-color: #000000;')
+        return

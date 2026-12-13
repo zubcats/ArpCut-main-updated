@@ -87,6 +87,8 @@ class TheaChannelTest(unittest.TestCase):
         self.assertIn('thea-latest', text)
         self.assertIn('ZubCut-Setup-thea.exe', text)
         self.assertIn("github.ref_name != 'thea'", text)
+        self.assertNotIn('WinDivert', text)
+        self.assertNotIn('build_clumzy_engine', text)
 
 
 class LiveboxAccessTest(unittest.TestCase):

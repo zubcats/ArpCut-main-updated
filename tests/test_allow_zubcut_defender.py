@@ -17,10 +17,7 @@ class TestAllowZubCutDefender(unittest.TestCase):
         self.assertIn('ExclusionProcess', iss)
         self.assertIn('AddDefenderExclusionForApp();', iss)
         post = iss[iss.index('if CurStep = ssPostInstall') :]
-        self.assertLess(
-            post.index('MaybeWriteClumsyBundleFlag'),
-            post.index('AddDefenderExclusionForApp()'),
-        )
+        self.assertIn('AddDefenderExclusionForApp();', post)
 
     def test_script_excludes_install_dir_before_setup(self) -> None:
         ps1 = os.path.join(_ROOT, 'tools', 'Allow-ZubCut-Defender.ps1')

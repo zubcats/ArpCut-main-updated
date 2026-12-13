@@ -23,15 +23,12 @@ ERROR_CODES: dict[str, str] = {
     'ZC-GWMAC': 'Router MAC unknown — ARP MITM cannot arm. Check Npcap + cable/Wi‑Fi driver.',
     'ZC-VMAC': 'Victim MAC unknown — ping the device once, then Rescan.',
     'ZC-FWD': 'Windows IP forwarding still on — Kill may lag instead of full cut. Relaunch as Admin.',
-    'ZC-WD': 'WinDivert unavailable — Clumzy Mode + Admin + bundle required for hotspot cut.',
-    'ZC-WD-HVCI': 'WinDivert blocked by Memory Integrity / HVCI / Smart App Control — turn Core Isolation off, or set Smart App Control to Off (Windows Security → App & browser control; recent 24H2/25H2 can toggle SAC without reinstall).',
-    'ZC-ICS': 'Hotspot/ICS path not ready — enable Mobile Hotspot; wait for 192.168.137.x or 192.168.173.x client.',
     'ZC-FW': 'Windows Firewall rule apply failed — check Admin and third-party firewall/AV.',
     'ZC-IPV6': 'IPv6 may bypass IPv4 ARP Kill (PS5 dual-stack) — use PC Mobile Hotspot, or disable IPv6 on the LAN NIC.',
     'ZC-WPA3': 'WPA3 Wi‑Fi often blocks ARP MITM — set the SSID to WPA2-Personal for LAN Kill.',
     'ZC-MLO': 'Wi‑Fi 7 MLO can break ARP MITM — disable multi-link on the router or use hotspot/Ethernet.',
     'ZC-ISOLATION': 'AP/client isolation (guest Wi‑Fi) can block ARP MITM — use Ethernet PC + console, or PC Mobile Hotspot.',
-    'ZC-AV': 'Antivirus / Controlled Folder Access may block Npcap or WinDivert — allow ZubCut.',
+    'ZC-AV': 'Antivirus / Controlled Folder Access may block Npcap — allow ZubCut.',
 }
 
 _LEVEL_RANK = {'ok': 0, 'info': 0, 'warn': 1, 'fail': 2, 'error': 2}

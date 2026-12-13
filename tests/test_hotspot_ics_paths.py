@@ -27,17 +27,9 @@ class TestHotspotIcsPaths(unittest.TestCase):
         self.assertIn('plan.is_ics_downstream', body)
         self.assertIn('_prepare_ics_victim_context', body)
 
-    def test_ics_lag_gate_prepares_hotspot(self) -> None:
-        src = self._main_py()
-        gate = methods_through('_ensure_ics_lag_gate', '_apply_ics_client_block')
-        self.assertIn('_prepare_victim_for_impairment', gate)
-
-    def test_percent_cut_and_advanced_shaping_prepare_hotspot(self) -> None:
-        src = self._main_py()
-        pct = methods_through('_ics_apply_percent_cut_windivert', '_ics_apply_advanced_shaping_windivert')
-        adv = methods_through('_ics_apply_advanced_shaping_windivert', '_ics_hotspot_windivert_teardown')
-        self.assertIn('_prepare_victim_for_impairment', pct)
-        self.assertIn('_prepare_victim_for_impairment', adv)
+    def test_ics_lag_gate_does_not_open(self) -> None:
+        gate = methods_through('_ensure_ics_lag_gate', '_ics_apply_percent_cut_windivert')
+        self.assertIn('return False', gate)
 
     def test_lag_resolved_victim_skips_lan_resolve_on_hotspot(self) -> None:
         src = self._main_py()
@@ -76,8 +68,6 @@ class TestHotspotIcsPaths(unittest.TestCase):
         self.assertIn('_prepare_victim_for_impairment', legacy_kill)
         dupe_arm = methods_through('_run_dupe_arm_command', '_apply_dupe_deferred')
         self.assertIn('_prepare_victim_for_impairment', dupe_arm)
-        ics_block = methods_through('_apply_ics_client_block', '_clear_ics_client_block')
-        self.assertIn('_prepare_victim_for_impairment', ics_block)
 
 
 if __name__ == '__main__':

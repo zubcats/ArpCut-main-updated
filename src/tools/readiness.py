@@ -394,53 +394,6 @@ def collect_pc_readiness(
             )
         )
 
-    hvci = hvci_memory_integrity_enabled()
-    if hvci is True:
-        findings.append(
-            ReadinessFinding(
-                level='warn',
-                code='ZC-WD-HVCI',
-                message=(
-                    'Memory Integrity / HVCI is ON — WinDivert (Clumsy/hotspot) may fail. '
-                    'LAN ARP Kill is unaffected.'
-                ),
-            )
-        )
-
-    try:
-        from tools.clumsy_inline import (
-            clumsy_bundle_incomplete,
-            clumsy_mode_enabled,
-            windivert_bundle_complete,
-        )
-
-        # Avoid false ZC-WD in source/dev runs: clumsy_bundle_offered() is True
-        # whenever not frozen, even with no windivert folder beside cwd.
-        if clumsy_mode_enabled() and not windivert_bundle_complete():
-            findings.append(
-                ReadinessFinding(
-                    level='warn',
-                    code='ZC-WD',
-                    message=(
-                        'Clumzy Mode is ON but WinDivert is unavailable — hotspot cut '
-                        'needs Admin + a complete WinDivert bundle.'
-                    ),
-                )
-            )
-        elif getattr(sys, 'frozen', False) and clumsy_bundle_incomplete():
-            findings.append(
-                ReadinessFinding(
-                    level='warn',
-                    code='ZC-WD',
-                    message=(
-                        'WinDivert bundle missing from this install — Clumsy/hotspot cut '
-                        'will fail. Repair/reinstall ZubCut (LAN ARP Kill still works).'
-                    ),
-                )
-            )
-    except Exception:
-        pass
-
     routes = count_default_routes_ipv4()
     if routes is not None and routes > 1:
         findings.append(

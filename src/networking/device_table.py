@@ -27,18 +27,8 @@ if TYPE_CHECKING:
 
 
 def clumsy_mac_centric_table() -> bool:
-    """One console row per MAC (hotspot / ethernet-console), not per home-LAN subnet."""
-    if not __import__('sys').platform.startswith('win'):
-        return False
-    try:
-        from tools.clumsy_inline import clumsy_mode_enabled
-        from tools.clumsy_ics import read_clumsy_topology
-
-        if not clumsy_mode_enabled():
-            return False
-        return read_clumsy_topology() in ('hotspot', 'ethernet')
-    except Exception:
-        return False
+    """Home LAN keeps one row per subnet profile."""
+    return False
 
 
 @dataclass
@@ -96,12 +86,7 @@ def _carry_nickname_to_display_ip(
 
 
 def _ics_prefix() -> str:
-    try:
-        from tools.clumsy_inline import clumsy_ics_downstream_prefix
-
-        return clumsy_ics_downstream_prefix()
-    except Exception:
-        return '192.168.137.'
+    return '192.168.137.'
 
 
 def _is_ics_ip(ip: str, ics_prefix: str) -> bool:
@@ -122,13 +107,7 @@ def _maybe_record_nickname_last_ip(mac: str, ip: str, ics_prefix: str) -> None:
     if not ip:
         return
     if _is_ics_ip(ip, ics_prefix):
-        try:
-            from tools.clumsy_inline import clumsy_mode_enabled
-
-            if not clumsy_mode_enabled():
-                return
-        except Exception:
-            return
+        return
     record_nickname_last_ip(mac, ip)
 
 
@@ -145,16 +124,8 @@ def _home_lan_ip_for_row(row: dict, ics_prefix: str) -> str:
 
 def revert_clients_to_home_lan_display(scanner: 'Scanner') -> None:
     """
-    When Clumsy is off, show home-LAN IPs only — impairment needs Clumsy anyway.
-
-    Drops rows that only have a hotspot address until the next scan finds LAN.
+    Show home-LAN IPs. Drop rows that only have a hotspot address until the next scan finds LAN.
     """
-    try:
-        from tools.clumsy_inline import clumsy_mode_enabled
-    except Exception:
-        return
-    if clumsy_mode_enabled():
-        return
     ics_prefix = _ics_prefix()
     admins = [d for d in scanner.devices if d.get('admin')]
     clients: List[dict] = []
@@ -347,109 +318,9 @@ def refresh_client_ips_from_ics(
     *,
     allow_subnet_ping: bool = False,
 ) -> None:
-    """
-    Update non-admin rows with ICS ARP / inline detection (hotspot path).
-
-    Merges duplicate rows for the same MAC into one row with the best IP.
-    """
-    try:
-        from tools.clumsy_inline import (
-            clumsy_hotspot_session_active,
-            clumsy_ics_arp_ip_for_mac,
-            clumsy_ics_resolve_victim_ip,
-            clumsy_mode_enabled,
-            clumsy_runtime_ready,
-            detect_inline_ip,
-            victim_on_clumsy_ics_subnet,
-        )
-    except Exception:
-        return
-
-    if not clumsy_mode_enabled():
-        return
-
-    ics_prefix = _ics_prefix()
-    mac_centric = clumsy_mac_centric_table()
-    inline_ip = ''
-    if clumsy_runtime_ready():
-        try:
-            inline_ip = detect_inline_ip(
-                scanner, allow_subnet_ping=allow_subnet_ping
-            ) or ''
-        except Exception:
-            inline_ip = ''
-    inline_ip = str(inline_ip).strip()
-
-    admins = [d for d in scanner.devices if d.get('admin')]
-    clients = [d for d in scanner.devices if not d.get('admin')]
-
-    if mac_centric:
-        by_mac: dict[str, dict] = {}
-        nicknames = Nicknames()
-        for d in clients:
-            mac = good_mac(d.get('mac'))
-            if not mac:
-                continue
-            row = dict(d)
-            lan = str(row.get('lan_ip') or '').strip()
-            if not lan and not _is_ics_ip(str(row.get('ip') or ''), ics_prefix):
-                lan = str(row.get('ip') or '').strip()
-            ics = str(row.get('ics_ip') or '').strip()
-            if not ics and _is_ics_ip(str(row.get('ip') or ''), ics_prefix):
-                ics = str(row.get('ip') or '').strip()
-            arp_ip = clumsy_ics_arp_ip_for_mac(scanner, mac)
-            if arp_ip:
-                ics = arp_ip
-            resolved = clumsy_ics_resolve_victim_ip(row, scanner)
-            if victim_on_clumsy_ics_subnet(resolved):
-                ics = resolved
-            display = ics or lan
-            if not display:
-                continue
-            row['ip'] = display
-            if lan and lan != display:
-                row['lan_ip'] = lan
-            if ics and ics != display:
-                row['ics_ip'] = ics
-            row['name'] = _carry_nickname_to_display_ip(
-                nicknames, mac, lan, display
-            )
-            prev = by_mac.get(mac)
-            if prev is None:
-                by_mac[mac] = row
-            else:
-                prev_ics = _is_ics_ip(str(prev.get('ip') or ''), ics_prefix)
-                new_ics = _is_ics_ip(display, ics_prefix)
-                if new_ics and not prev_ics:
-                    by_mac[mac] = row
-        clients = sorted(by_mac.values(), key=lambda d: _sort_ip_key(d.get('ip', '')))
-    else:
-        for row in clients:
-            mac = good_mac(row.get('mac'))
-            if not mac:
-                continue
-            resolved = clumsy_ics_resolve_victim_ip(row, scanner)
-            if resolved and resolved != row.get('ip'):
-                row['ip'] = resolved
-                if _is_ics_ip(resolved, ics_prefix):
-                    row['ics_ip'] = resolved
-
-        if inline_ip:
-            same = [
-                d
-                for d in clients
-                if str(d.get('ip') or '').strip() == inline_ip
-            ]
-            if len(same) > 1:
-                keep_mac = good_mac(same[0].get('mac'))
-                clients = [
-                    d
-                    for d in clients
-                    if str(d.get('ip') or '').strip() != inline_ip
-                    or good_mac(d.get('mac')) == keep_mac
-                ]
-
-    scanner.devices = admins + clients
+    """Home-LAN scans do not rewrite rows from a hotspot ARP table."""
+    _ = (scanner, allow_subnet_ping)
+    return
 
 
 def phantom_favorite_should_skip(
@@ -475,54 +346,13 @@ def phantom_favorite_should_skip(
 
 
 def extra_scan_hits_from_ics_arp(scanner: 'Scanner') -> List[tuple[str, str]]:
-    """
-    ICS-subnet (ip, mac) pairs from the OS ARP table for Clumsy hotspot/ethernet scans.
-
-    Merged into easy/hard scan results so the device table is not limited to router /24.
-    """
-    if not clumsy_mac_centric_table():
-        return []
-    try:
-        from tools.clumsy_inline import (
-            _arp_lines_for_scanner,
-            _parse_ics_arp_entries,
-        )
-        from tools.clumsy_ics import read_clumsy_ics_state
-    except Exception:
-        return []
-    ics_prefix = _ics_prefix()
-    try:
-        state = read_clumsy_ics_state()
-        host_ip = str(state.get('downstream_ipv4') or '').strip()
-    except Exception:
-        host_ip = ''
-    my_ip = (getattr(scanner, 'my_ip', None) or '').strip()
-    router_ip = (getattr(scanner, 'router_ip', None) or '').strip()
-    text = _arp_lines_for_scanner(scanner)
-    hits: List[tuple[str, str]] = []
-    seen: set[tuple[str, str]] = set()
-    for entry in _parse_ics_arp_entries(
-        text, my_ip, router_ip, ics_prefix, host_ip
-    ):
-        ip = str(entry.get('ip') or '').strip()
-        mac = good_mac(entry.get('mac'))
-        if not ip or not mac or mac == GLOBAL_MAC:
-            continue
-        pair = (ip, mac)
-        if pair not in seen:
-            seen.add(pair)
-            hits.append(pair)
-    return hits
+    """Home-LAN scans stay on the router subnet."""
+    _ = scanner
+    return []
 
 
 def sync_device_table(scanner: 'Scanner', *, allow_subnet_ping: bool = False) -> None:
-    """Public entry: refresh ICS IPs and dedupe (replaces legacy ``sync_clumsy_row``)."""
+    """Drop hotspot-only rows and keep the home-LAN table."""
+    _ = allow_subnet_ping
     scanner.devices = [d for d in scanner.devices if not d.get('clumsy_inline')]
-    try:
-        from tools.clumsy_inline import clumsy_mode_enabled
-    except Exception:
-        return
-    if not clumsy_mode_enabled():
-        revert_clients_to_home_lan_display(scanner)
-        return
-    refresh_client_ips_from_ics(scanner, allow_subnet_ping=allow_subnet_ping)
+    revert_clients_to_home_lan_display(scanner)
